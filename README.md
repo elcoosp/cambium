@@ -1,14 +1,14 @@
 <div align="center">
-  <img src="https://cdn.jsdelivr.net/gh/cambium-repo/cambium@main/docs/logo.png" alt="Cambium Logo" width="300"/>
+  <img src="https://cdn.jsdelivr.net/gh/elcoosp/cambium@main/docs/logo.png" alt="Cambium Logo" width="300"/>
   <p>
     <strong>Sandbox orchestration for code agents — content-addressed layers, lineage-aware eviction, cost-based placement.</strong><br/>
     Deterministic simulation, chaos testing, OpenTelemetry tracing, and property-based verification across 27 packages.
   </p>
   <p>
-    <a href="https://github.com/cambium-repo/cambium/actions"><img src="https://img.shields.io/github/actions/workflow/cambium/.github/workflows/ci.yml?style=flat-square&label=build" alt="CI"/></a>
+    <a href="https://github.com/elcoosp/cambium/actions"><img src="https://img.shields.io/github/actions/workflow/elcoosp/cambium/.github/workflows/ci.yml?style=flat-square&label=build" alt="CI"/></a>
     <a href="https://goleak.uber.org"><img src="https://img.shields.io/badge/goleak-zero%20leaks-brightgreen?style=flat-square" alt="Goleak"/></a>
-    <a href="https://github.com/cambium-repo/cambium/blob/main/go.sum"><img src="https://img.shields.io/badge/go.sum-pinned-84cc16?style=flat-square" alt="Go modules pinned"/></a>
-    <a href="https://github.com/cambium-repo/cambium/releases"><img src="https://img.shields.io/github/v/cambium-repo/cambium?style=flat-square" alt="Version"/></a>
+    <a href="https://github.com/elcoosp/cambium/blob/main/go.sum"><img src="https://img.shields.io/badge/go.sum-pinned-84cc16?style=flat-square" alt="Go modules pinned"/></a>
+    <a href="https://github.com/elcoosp/cambium/releases"><img src="https://img.shields.io/github/v/elcoosp/cambium?style=flat-square" alt="Version"/></a>
   </p>
   <p>
     <a href="#quickstart">Quickstart</a> •
@@ -25,7 +25,7 @@ Get Cambium up and running in minutes:
 
 ```bash
 # Clone the repo
-git clone https://github.com/cambium-repo/cambium.git
+git clone https://github.com/elcoosp/cambium.git
 cd cambium
 
 # Verify the hardening stack
