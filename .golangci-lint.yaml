@@ -1,0 +1,37 @@
+run:
+  timeout: 5m
+
+linters:
+  enable:
+    - gosec
+    - errcheck
+    - bodyclose
+    - contextcheck
+    - nilnil
+    - nilness
+    - noassert
+    - paralleltest
+    - staticcheck
+    - typecheck
+    - unused
+    - varcheck
+    - destroy
+    - ifshort
+    - cyclop
+    - wsl
+
+linters-settings:
+  gosec:
+    level: 2
+    exclude:
+      - G101  # false positive in this codebase
+  cyclop:
+    minimal: 10
+    max: 20
+
+issues:
+  exclude-rules:
+    - path: _test\.go
+      linters:
+        - gosec
+        - errcheck
