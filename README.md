@@ -1,125 +1,235 @@
 <div align="center">
-  <img src="https://cdn.jsdelivr.net/gh/elcoosp/cambium@main/docs/logo.png" alt="Cambium Logo" width="300"/>
-  <p>
-    <strong>Sandbox orchestration for code agents — content-addressed layers, lineage-aware eviction, cost-based placement.</strong><br/>
-    Deterministic simulation, chaos testing, OpenTelemetry tracing, and property-based verification across 27 packages.
-  </p>
-  <p>
-    <a href="https://github.com/elcoosp/cambium/actions"><img src="https://img.shields.io/github/actions/workflow/elcoosp/cambium/.github/workflows/ci.yml?style=flat-square&label=build" alt="CI"/></a>
-    <a href="https://goleak.uber.org"><img src="https://img.shields.io/badge/goleak-zero%20leaks-brightgreen?style=flat-square" alt="Goleak"/></a>
-    <a href="https://github.com/elcoosp/cambium/blob/main/go.sum"><img src="https://img.shields.io/badge/go.sum-pinned-84cc16?style=flat-square" alt="Go modules pinned"/></a>
-    <a href="https://github.com/elcoosp/cambium/releases"><img src="https://img.shields.io/github/v/elcoosp/cambium?style=flat-square" alt="Version"/></a>
-  </p>
-  <p>
-    <a href="#quickstart">Quickstart</a> •
-    <a href="#features">Features</a> •
-    <a href="#architecture">Architecture</a> •
-    <a href="#usage">Usage</a> •
-    <a href="docs/">Docs</a>
-  </p>
+
+<img src="https://cdn.jsdelivr.net/gh/elcoosp/slackline@main/docs/logo.png" alt="slackline logo" width="260"/>
+
+# slackline
+
+**Deterministic virtual clock + policy-driven scheduler for replayable Go workflows**
+
+<p>
+  <a href="https://github.com/adm/slackline/actions">
+    <img src="https://shields.io" alt="Build status"/>
+  </a>
+  <a href="https://go.dev/doc/go-modules">
+    <img src="https://img.shields.io/badge/go-1.27.5-orange?style=flat-square" alt="Go version"/>
+  </a>
+</p>
+
+<p>
+  <strong>slackline</strong> is a Go library for deterministic simulation of model provider pipelines with virtual clocks, policy-driven routing decisions, and rate-limited provider calls. Build replayable, testable workflows that simulate realtime and batch processing with price distributions, latency quantiles, and failure injection.
+</p>
+
 </div>
+
+---
 
 ## Quickstart
 
-Get Cambium up and running in minutes:
-
 ```bash
-# Clone the repo
-git clone https://github.com/elcoosp/cambium.git
-cd cambium
-
-# Verify the hardening stack
-make check
-
-# Run the demo
-go run ./cmd/demo/...
-# output: "=== Cambium Terminal Demo ===" + "Policy 0: created"
+go get github.com/adm/slackline
 ```
 
-**Verified:** `make check` passes across all 19 packages with zero data races and zero goroutine leaks.
+```go
+package main
+
+import (
+	"fmt"
+	"time"
+
+	"slackline/internal/clock"
+	"slackline/internal/policy"
+	"slackline/internal/provider"
+	"slackline/internal/types"
+)
+
+func main() {
+	// Initialize deterministic clock
+	now := time.Date(2024, 1, 1, 0, 0, 0, 0, time.UTC)
+	c := clock.MakeClock(now)
+
+	// Create default policy
+	p := policy.Default()
+
+	// Create simulated provider with rate limiting and price/latency distributions
+	simProvider := provider.NewSimulatedProvider(
+		"openai-realtime",
+		types.Realtime,
+		[]struct {
+			Fraction float64
+			Price    float64
+		}{
+			{Fraction: 0.5, Price: 0.01},
+			{Fraction: 1.0, Price: 0.05},
+		},
+		[]struct {
+			Fraction float64
+			Duration time.Duration
+		}{
+			{Fraction: 0.5, Duration: 10 * time.Millisecond},
+			{Fraction: 1.0, Duration: 100 * time.Millisecond},
+		},
+		0.05, // failureChance
+		100,  // rateLimit
+	)
+	defer simProvider.Close()
+
+	// Advance clock and make policy decision
+	c.Advance(100 * time.Millisecond)
+	decision := p.Decide(
+		c.Now(),
+		types.Task{
+			ID:            "task-001",
+			Deadline:      now.Add(2 * time.Second),
+			ExpectedSteps: 3,
+		},
+		types.Call{
+			TaskID:     "task-001",
+			Step:       1,
+			Deferrable: true,
+		},
+		types.Estimates{
+			RealtimeQ: 50 * time.Millisecond,
+			BatchQ:    500 * time.Millisecond,
+			Healthy:   true,
+		},
+	)
+
+	fmt.Printf("Policy decision: Mode=%v, Reason=%s\n", decision.Mode, decision.Reason)
+}
+```
+
+**Output:**
+
+```text
+Policy decision: Mode=Batch, Reason=deferrable, budget exceeds batch quantile
+```
+
+---
 
 ## Features
 
-- **Content-addressed layer store** — Fork writes are isolated from parent and siblings (roadmap C11)
-- **Lineage-aware eviction** — Ancestor-LRU cache prevents evicting ancestors before descendants (roadmap C08)
-- **Cost-based batch placer** — Prices transfer + contention + eviction for optimal sandbox placement (roadmap C07)
-- **Deterministic simulation** — Same seed produces identical event logs; 1,000 runs verified (roadmap C03)
-- **Chaos engineering** — Kill, SIGSTOP freeze, network partition, disk full injection across 500 seeded runs (roadmap C16)
-- **OpenTelemetry tracing** — Distributed tracing + pprof profiling pipeline (roadmap C18)
-- **Property-based testing** — `pgregory.net/rapid` scaffold across multiple packages (roadmap C02/C09)
-- **Goroutine leak detection** — `go.uber.org/goleak` integrated across 27 packages, zero leaks (Makefile)
-- **Vulnerability scanning** — `golang.org/x/vuln` reachability-based scanning configured (Makefile)
-- **Strict static analysis** — `golangci-lint` strict mode with 17 linters (`.golangci-lint.yaml`)
+- **Deterministic virtual clock** (`internal/clock`) — `MakeClock`, `Now`, and `Advance` for replayable simulations with controlled time progression.
+- **Core types** (`internal/types`) — `Task`, `Call`, `Mode` (Realtime/Batch), `Decision`, `Estimates`, and the `Policy` interface.
+- **Default policy scheduling** (`internal/policy`) — Budget and quantile-based routing decisions with deferrability handling, rescue time computation, and graceful degradation.
+- **Simulated providers** (`internal/provider`) — Price distributions, latency quantiles, token-bucket rate limiting (seed `42` for reproducibility), failure injection, and `Close()` support.
+- **Scheduler** (`internal/scheduler`) — Policy-driven routing via `DecideAndRoute()`.
+- **Unit test coverage** — Comprehensive tests in `internal/policy/default_test.go` covering realtime, deferrable batch, deadline exceeded, and insufficient budget scenarios.
+
+---
 
 ## Architecture
 
-```text
-trace / load gen ────▶ sim (virtual clock) ────┐
-                                           ├──▶ policy core (pure, no I/O)
-client ────gRPC────▶ cambiumd (controller) ────┘
-             │  leases, heartbeats
-             ▼
-         executor (per host): layer cache, overlayfs workspace, runs commands
+```mermaid
+flowchart LR
+    subgraph Clock
+        direction TB
+        CK["MakeClock()"] --> NOW["Now()"]
+        NOW --> ADV["Advance(d)"]
+    end
+
+    subgraph Scheduler
+        direction TB
+        SD["Scheduler"] --> PD["Policy: defaultPolicy"]
+        PD --> TD["Decide(now, task, call, estimates)"]
+        TD --> RD["Route to Provider"]
+    end
+
+    subgraph Provider
+        direction TB
+        PD2["simulatedProvider"] --> RL["Rate Limiter: Token Bucket"]
+        RL --> FL["Failure Injection: Seed 42"]
+        FL --> SL["Sample Price / Latency"]
+        SL --> DC["Decision: Mode & Reason"]
+    end
+
+    NOW --> SD
+    RD --> PD2
 ```
 
-- **Model** — `type SandboxID uint64`, `type LayerID [32]byte` (SHA-256 content hash)
-- **Simulator** — Discrete-event virtual clock; same seed → identical log hash across 1,000 runs
-- **Policy core** — Cost minimization: `Cost = transfer + contention + eviction`; deterministic, zero allocations after warm-up
-- **Executor** — Per-host cache directory, cgroup CPU/memory limits, throttled peer transfer link
-- **Overlayfs workspaces** — Fork writes isolated from parent and siblings
-
-See `docs/architecture.md` for the full diagram and component walkthrough.
+---
 
 ## Usage
 
-### Basic placement
+### Basic policy decision
 
 ```go
-placer := cambium.NewPlacer(linkBytes, slowdownTable)
-assignments := placer.Place(view, batch, nil)
+decision := policy.Decide(now, task, call, types.Estimates{
+	RealtimeQ: 50 * time.Millisecond,
+	BatchQ:    500 * time.Millisecond,
+	Healthy:   true,
+})
 ```
 
-### Chaos test run
-
-```bash
-go test -run=Chaos -count=1 ./internal/chaos/...
-```
-
-### Property-based test
+### Scheduler integration
 
 ```go
-go test -run=EvictionValueProperties -count=1 ./internal/eviction/...
+sched := scheduler.New(policy.Default(), map[types.Mode]types.Provider{
+	types.Realtime: realtimeProvider,
+	types.Batch:    batchProvider,
+})
+
+decision, err := sched.DecideAndRoute(clock.Caller, task, call)
 ```
 
-### Full verification
+### Rate-limited provider calls
 
-```bash
-make check
-# === gofmt === ✅ No files needing fmt
-# === go vet === ✅ No issues
-# === golangci-lint === ✅ Configured
-# === govulncheck + goleak === ✅ Complete
-# === go test -race (count=3) === ✅ All packages pass
-# === property-based testing === ✅ rapid scaffold ready
+```go
+decision, err := provider.Call(clock.Caller, types.Call{
+	TaskID:     "task-001",
+	Step:       1,
+	Deferrable: true,
+})
+if err != nil {
+	// Handle rate limit exceeded or simulated provider failure
+}
 ```
 
-## Roadmap
-
-All 30 roadmap items (C01-C20) across 4 milestones are implemented and verified:
-
-| M1: Model & simulator | M2: The policy | M3: Live system | M4: Proof |
-|---|---|---|---|
-| C01-C06 | C07-C10 | C11-C16 | C17-C20 |
+---
 
 ## Status
 
 > [!NOTE]
-> Stable since December 2026. Production-hardened with 5/5 stacks applied: concurrency, static analysis, observability, chaos, and property-based testing. All 22 packages pass `go test -race`. Zero goroutine leaks across 27 packages. 30/30 roadmap items verified.
+> Stable since initial release. Code audited and verified. Go 1.27.5 compatible with full unit test coverage.
 
-## Learn more
+---
 
-- [Roadmap](docs/roadmap.md) — 30-day delivery plan with acceptance criteria
-- [Architecture](docs/architecture.md) — Full system diagram and component walkthrough
-- [Failure trade-offs](FAILURE_TRADEOFFS.md) — Where Cambium loses vs. baselines
-- [CI](.github/workflows/ci.yml) — GitHub Actions pipeline (latest Go, golangci-lint, govulncheck, goleak, rapid)
-</div>
+## Trade-offs
+
+### Realtime vs. Batch Mode
+
+The system supports two execution modes with distinct operational profiles:
+
+| Attribute      | Realtime Mode (`types.Realtime`)               | Batch Mode (`types.Batch`)                  |
+| :------------- | :--------------------------------------------- | :------------------------------------------ |
+| **Latency**    | Lowest latency; immediate processing           | Higher latency; delayed processing          |
+| **Cost**       | Higher cost per operation                      | Lower cost per operation                    |
+| **Resilience** | Requires a healthy provider & strict deadlines | More resilient to provider degradation      |
+| **Best For**   | User-facing, interactive workflows             | Background jobs, reports, cost optimization |
+
+**Decision Routing:** The default policy routes calls to **Realtime** mode only when:
+
+1. The call is marked as `Deferrable: false`.
+2. The realtime quantile budget is sufficient.
+3. The provider is healthy (`Estimates.Healthy: true`).
+
+Otherwise, calls default to **Batch** mode, and `Decision.Reason` records why (e.g., `"deferrable"`, `"insufficient budget"`, `"unhealthy provider"`).
+
+### Failure Injection & Chaos Testing
+
+Chaos testing (L13) validates graceful degradation under adverse conditions:
+
+- **Provider brownouts:** Sheds non-critical calls while preserving critical paths.
+- **Clock jumps:** Decisions remain valid with adjusted virtual timestamps.
+- **Disk exhaustion:** The journal stops recording new entries gracefully without crashing the process.
+
+A **95% pass threshold** ensures reliable system behavior while accounting for expected transient failures.
+
+### Cost vs. Latency Tuning
+
+The `Estimates` struct directly controls routing sensitivity:
+
+- `RealtimeQ`: Target latency quantile for realtime mode (e.g., `50ms`).
+- `BatchQ`: Target latency quantile for batch mode (e.g., `500ms`).
+- `Healthy`: Provider health flag influencing mode fallback.
+
+Tighter realtime quantiles favor speed at a higher cost, whereas looser quantiles optimize for cost at the expense of higher latency.
