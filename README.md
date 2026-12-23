@@ -1,235 +1,116 @@
 <div align="center">
-
-<img src="https://cdn.jsdelivr.net/gh/elcoosp/slackline@main/docs/logo.png" alt="slackline logo" width="260"/>
-
-# slackline
-
-**Deterministic virtual clock + policy-driven scheduler for replayable Go workflows**
-
-<p>
-  <a href="https://github.com/adm/slackline/actions">
-    <img src="https://shields.io" alt="Build status"/>
-  </a>
-  <a href="https://go.dev/doc/go-modules">
-    <img src="https://img.shields.io/badge/go-1.27.5-orange?style=flat-square" alt="Go version"/>
-  </a>
-</p>
-
-<p>
-  <strong>slackline</strong> is a Go library for deterministic simulation of model provider pipelines with virtual clocks, policy-driven routing decisions, and rate-limited provider calls. Build replayable, testable workflows that simulate realtime and batch processing with price distributions, latency quantiles, and failure injection.
-</p>
-
+  <img src="https://cdn.jsdelivr.net/gh/elcoosp/cambium@main/docs/logo.jpg" alt="Cambium logo" width="300"/>
+  <p>
+    <strong>Lineage-aware placement and eviction for branching agent sandboxes in Go.</strong><br/>
+    Cambium schedules the sibling workspaces a code agent forks, pricing layer transfer against CPU contention and cache eviction instead of spreading or stacking blindly. The same pure policy core drives a deterministic simulator and the control-plane model, so a placement decision can be replayed before it is trusted. It is built for Go developers working on sandbox orchestration and parallel agent infrastructure.
+  </p>
+  <p>
+    <a href="https://github.com/elcoosp/cambium/actions/workflows/ci.yml"><img src="https://img.shields.io/github/actions/workflow/status/elcoosp/cambium/ci.yml?style=flat-square&label=build" alt="CI status"/></a>
+    <a href="go.mod"><img src="https://img.shields.io/badge/go-1.27-00ADD8?style=flat-square" alt="Go 1.27"/></a>
+    <a href="LICENSE"><img src="https://img.shields.io/github/license/elcoosp/cambium?style=flat-square" alt="License"/></a>
+    <img src="https://img.shields.io/badge/status-experimental-orange?style=flat-square" alt="Status: experimental"/>
+  </p>
+  <p>
+    <a href="#quickstart">Quickstart</a> •
+    <a href="#features">Features</a> •
+    <a href="#how-it-works">How it works</a> •
+    <a href="#usage">Usage</a> •
+    <a href="#status">Status</a> •
+    <a href="docs/">Docs</a>
+  </p>
 </div>
-
----
 
 ## Quickstart
 
+Requires Go 1.27+ (see [`go.mod`](go.mod)).
+
 ```bash
-go get github.com/adm/slackline
+git clone https://github.com/elcoosp/cambium.git
+cd cambium
+go build ./...
+go run ./cmd/demo
 ```
-
-```go
-package main
-
-import (
-	"fmt"
-	"time"
-
-	"slackline/internal/clock"
-	"slackline/internal/policy"
-	"slackline/internal/provider"
-	"slackline/internal/types"
-)
-
-func main() {
-	// Initialize deterministic clock
-	now := time.Date(2024, 1, 1, 0, 0, 0, 0, time.UTC)
-	c := clock.MakeClock(now)
-
-	// Create default policy
-	p := policy.Default()
-
-	// Create simulated provider with rate limiting and price/latency distributions
-	simProvider := provider.NewSimulatedProvider(
-		"openai-realtime",
-		types.Realtime,
-		[]struct {
-			Fraction float64
-			Price    float64
-		}{
-			{Fraction: 0.5, Price: 0.01},
-			{Fraction: 1.0, Price: 0.05},
-		},
-		[]struct {
-			Fraction float64
-			Duration time.Duration
-		}{
-			{Fraction: 0.5, Duration: 10 * time.Millisecond},
-			{Fraction: 1.0, Duration: 100 * time.Millisecond},
-		},
-		0.05, // failureChance
-		100,  // rateLimit
-	)
-	defer simProvider.Close()
-
-	// Advance clock and make policy decision
-	c.Advance(100 * time.Millisecond)
-	decision := p.Decide(
-		c.Now(),
-		types.Task{
-			ID:            "task-001",
-			Deadline:      now.Add(2 * time.Second),
-			ExpectedSteps: 3,
-		},
-		types.Call{
-			TaskID:     "task-001",
-			Step:       1,
-			Deferrable: true,
-		},
-		types.Estimates{
-			RealtimeQ: 50 * time.Millisecond,
-			BatchQ:    500 * time.Millisecond,
-			Healthy:   true,
-		},
-	)
-
-	fmt.Printf("Policy decision: Mode=%v, Reason=%s\n", decision.Mode, decision.Reason)
-}
-```
-
-**Output:**
 
 ```text
-Policy decision: Mode=Batch, Reason=deferrable, budget exceeds batch quantile
+=== Cambium Terminal Demo ===
+--- Policy Strategies ---
+Policy 0: created
+Policy 1: created
+Policy 2: created
+Policy 3: created
+
+--- Running Simulator ---
+=== Demo Complete ===
 ```
 
----
+Run the test suite (currently green) with:
+
+```bash
+go test ./...
+```
 
 ## Features
 
-- **Deterministic virtual clock** (`internal/clock`) — `MakeClock`, `Now`, and `Advance` for replayable simulations with controlled time progression.
-- **Core types** (`internal/types`) — `Task`, `Call`, `Mode` (Realtime/Batch), `Decision`, `Estimates`, and the `Policy` interface.
-- **Default policy scheduling** (`internal/policy`) — Budget and quantile-based routing decisions with deferrability handling, rescue time computation, and graceful degradation.
-- **Simulated providers** (`internal/provider`) — Price distributions, latency quantiles, token-bucket rate limiting (seed `42` for reproducibility), failure injection, and `Close()` support.
-- **Scheduler** (`internal/scheduler`) — Policy-driven routing via `DecideAndRoute()`.
-- **Unit test coverage** — Comprehensive tests in `internal/policy/default_test.go` covering realtime, deferrable batch, deadline exceeded, and insufficient budget scenarios.
+- **Cost-based batch placement** ([`internal/placement`](internal/placement/placement.go)): each sibling is assigned to the host minimizing `transfer + contention + eviction`, largest missing state first, ties broken by ID. A layer already in flight to a host is paid once.
+- **Lineage-aware eviction** ([`internal/eviction`](internal/eviction/eviction.go)): layers are ranked by `live_descendants × refetch_time / bytes`, alongside plain LRU and ancestor-aware LRU so the choice can be compared rather than assumed.
+- **One pure policy contract** ([`internal/model`](internal/model/model.go)): `Place` is a pure function over a cluster view, shared by the simulator and the controller. Every assignment carries a `Reason` with its transfer, contention and eviction cost breakdown.
+- **Baselines for honest comparison** ([`internal/policy`](internal/policy/policy.go)): random, least-loaded, round-robin and pure locality.
+- **Deterministic simulation shell** ([`internal/sim`](internal/sim/sim.go), [`internal/trace`](internal/trace/trace.go)): virtual clock, seeded event ordering and synthetic fork-tree generation.
+- **Slowdown in one place** ([`internal/slowdown`](internal/slowdown/slowdown.go)): per-stage factors (`compile`, `test`, `git`) behind a table so measured values can replace the defaults.
+- **Live-system scaffolding** ([`internal/controller`](internal/controller/controller.go), [`internal/executor`](internal/executor/executor.go), [`internal/layerstore`](internal/layerstore/layerstore.go)): lease/epoch control plane, per-host executor with cgroup and link-throttle configuration, and a content-addressed layer store interface.
 
----
+## How it works
 
-## Architecture
+A code agent forks its workspace into N candidates that build and test in parallel. Children share almost all parent state. A load-only scheduler spreads them and pays N transfers; a locality-only scheduler stacks them and pays CPU and memory contention. Cambium prices both, then picks the cheaper host per sibling.
 
 ```mermaid
 flowchart LR
-    subgraph Clock
-        direction TB
-        CK["MakeClock()"] --> NOW["Now()"]
-        NOW --> ADV["Advance(d)"]
-    end
-
-    subgraph Scheduler
-        direction TB
-        SD["Scheduler"] --> PD["Policy: defaultPolicy"]
-        PD --> TD["Decide(now, task, call, estimates)"]
-        TD --> RD["Route to Provider"]
-    end
-
-    subgraph Provider
-        direction TB
-        PD2["simulatedProvider"] --> RL["Rate Limiter: Token Bucket"]
-        RL --> FL["Failure Injection: Seed 42"]
-        FL --> SL["Sample Price / Latency"]
-        SL --> DC["Decision: Mode & Reason"]
-    end
-
-    NOW --> SD
-    RD --> PD2
+    trace["trace / load generator"] --> sim["sim (virtual clock)"]
+    client["client"] --> ctrl["cambiumd (controller)"]
+    sim --> policy["policy core (pure, no I/O)"]
+    ctrl --> policy
+    ctrl --> exec["executor (per host): layer cache, workspace, command runner"]
+    policy --> place["placement: transfer + contention + eviction"]
 ```
 
----
+The design notes, invariants and failure behaviour are in [`docs/architecture.md`](docs/architecture.md).
 
 ## Usage
 
-### Basic policy decision
+The core is a library-style API inside the module:
 
 ```go
-decision := policy.Decide(now, task, call, types.Estimates{
-	RealtimeQ: 50 * time.Millisecond,
-	BatchQ:    500 * time.Millisecond,
-	Healthy:   true,
-})
+placer := placement.NewPlacer(linkBytes, slowdown)
+assignments := placer.Place(view, batch, make([]model.Assignment, len(batch)))
+// each assignment has Host and Reason{TransferNs, ContentionNs, EvictionNs}
 ```
 
-### Scheduler integration
+Eviction order for a host cache:
 
 ```go
-sched := scheduler.New(policy.Default(), map[types.Mode]types.Provider{
-	types.Realtime: realtimeProvider,
-	types.Batch:    batchProvider,
-})
-
-decision, err := sched.DecideAndRoute(clock.Caller, task, call)
+order := eviction.ComputeEvictionOrder(layers)
+// lowest value first: live_descendants * refetch_time / bytes
 ```
 
-### Rate-limited provider calls
+> [!NOTE]
+> These packages live under `internal/`, so they are not importable from another module yet. Today the practical entry points are the commands below.
 
-```go
-decision, err := provider.Call(clock.Caller, types.Call{
-	TaskID:     "task-001",
-	Step:       1,
-	Deferrable: true,
-})
-if err != nil {
-	// Handle rate limit exceeded or simulated provider failure
-}
-```
-
----
+| Command | What it does |
+|---|---|
+| `go run ./cmd/demo` | Terminal demo of the policy set and simulator. |
+| `go run ./cmd/bench` | Prints the benchmark plan and current runtime memory. |
+| `go run ./cmd/sweep2` | Prints the parameter-sweep configuration (fan-out, depth, seeds). |
+| `make check` | fmt, vet, lint, vulncheck and race tests. Requires the tools to be installed. |
 
 ## Status
 
-> [!NOTE]
-> Stable since initial release. Code audited and verified. Go 1.27.5 compatible with full unit test coverage.
+> [!WARNING]
+> Experimental prototype, pre-release. The placement and eviction cores, baseline policies, model types and simulator shell are implemented and build cleanly. The live daemon, executor, layer store, chaos suite and workload driver are scaffolds with placeholder behaviour, and the test suite currently checks for goroutine leaks rather than the stated invariants. No benchmarks are published yet: treat the cost model as a design under evaluation, not a proven win.
 
----
+Where the approach is expected to lose, and why, is documented in [`FAILURE_TRADEOFFS.md`](FAILURE_TRADEOFFS.md). The planned milestones are in [`docs/roadmap.md`](docs/roadmap.md).
 
-## Trade-offs
+## Learn more
 
-### Realtime vs. Batch Mode
-
-The system supports two execution modes with distinct operational profiles:
-
-| Attribute      | Realtime Mode (`types.Realtime`)               | Batch Mode (`types.Batch`)                  |
-| :------------- | :--------------------------------------------- | :------------------------------------------ |
-| **Latency**    | Lowest latency; immediate processing           | Higher latency; delayed processing          |
-| **Cost**       | Higher cost per operation                      | Lower cost per operation                    |
-| **Resilience** | Requires a healthy provider & strict deadlines | More resilient to provider degradation      |
-| **Best For**   | User-facing, interactive workflows             | Background jobs, reports, cost optimization |
-
-**Decision Routing:** The default policy routes calls to **Realtime** mode only when:
-
-1. The call is marked as `Deferrable: false`.
-2. The realtime quantile budget is sufficient.
-3. The provider is healthy (`Estimates.Healthy: true`).
-
-Otherwise, calls default to **Batch** mode, and `Decision.Reason` records why (e.g., `"deferrable"`, `"insufficient budget"`, `"unhealthy provider"`).
-
-### Failure Injection & Chaos Testing
-
-Chaos testing (L13) validates graceful degradation under adverse conditions:
-
-- **Provider brownouts:** Sheds non-critical calls while preserving critical paths.
-- **Clock jumps:** Decisions remain valid with adjusted virtual timestamps.
-- **Disk exhaustion:** The journal stops recording new entries gracefully without crashing the process.
-
-A **95% pass threshold** ensures reliable system behavior while accounting for expected transient failures.
-
-### Cost vs. Latency Tuning
-
-The `Estimates` struct directly controls routing sensitivity:
-
-- `RealtimeQ`: Target latency quantile for realtime mode (e.g., `50ms`).
-- `BatchQ`: Target latency quantile for batch mode (e.g., `500ms`).
-- `Healthy`: Provider health flag influencing mode fallback.
-
-Tighter realtime quantiles favor speed at a higher cost, whereas looser quantiles optimize for cost at the expense of higher latency.
+- [Architecture](docs/architecture.md): model, placement, eviction, control plane, invariants.
+- [Roadmap](docs/roadmap.md): milestone cards and acceptance criteria.
+- [Failure trade-offs](FAILURE_TRADEOFFS.md): the regions where Cambium is expected to be worse than baselines.
