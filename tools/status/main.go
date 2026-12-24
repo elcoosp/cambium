@@ -66,7 +66,7 @@ func main() {
 	sort.Strings(matches)
 	rows := make([]Row, 0, len(matches))
 	for _, path := range matches {
-		raw, err := os.ReadFile(path)
+		raw, err := os.ReadFile(filepath.Clean(path)) //nolint:gosec // path comes from the milestones glob above
 		if err != nil {
 			fmt.Fprintln(os.Stderr, err)
 			os.Exit(1)
@@ -93,7 +93,7 @@ func main() {
 		fmt.Fprintln(os.Stderr, err)
 		os.Exit(1)
 	}
-	if err := os.WriteFile(filepath.Join("docs", "status.json"), append(enc, '\n'), 0o644); err != nil {
+	if err := os.WriteFile(filepath.Join("docs", "status.json"), append(enc, '\n'), 0o600); err != nil {
 		fmt.Fprintln(os.Stderr, err)
 		os.Exit(1)
 	}

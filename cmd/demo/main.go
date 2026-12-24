@@ -1,3 +1,4 @@
+// Command demo runs a short simulator demonstration.
 package main
 
 import (

@@ -1,3 +1,4 @@
+// Package controller implements the controller component.
 package controller
 
 import (

@@ -1,3 +1,4 @@
+// Package metrics implements the metrics component.
 package metrics
 
 import (

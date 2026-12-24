@@ -1,3 +1,4 @@
+// Package pprofpgo implements the pprofpgo component.
 package pprofpgo
 
 import "fmt"

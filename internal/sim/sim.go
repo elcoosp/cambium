@@ -1,3 +1,4 @@
+// Package sim implements the sim component.
 package sim
 
 import (
@@ -86,7 +87,7 @@ func (c *Clock) Run() (int64, []Event) {
 			// Place sandbox - no-op in basic simulator
 		case EventExecute:
 			// Execute task - advance time
-			c.time += 1
+			c.time++
 		case EventComplete:
 			// Complete task - no-op
 		}

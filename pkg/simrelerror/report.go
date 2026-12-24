@@ -1,3 +1,4 @@
+// Package simrelerror implements the simrelerror component.
 package simrelerror
 
 import "fmt"

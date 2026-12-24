@@ -12,6 +12,20 @@
         ".gitignore",
         "internal/placement/placement.go"
       ]
+    },
+    {
+      "id": "CB-P0-02",
+      "title": "Real CI, golangci-lint v2 config, Makefile without theater, Go 1.27.5 pinned",
+      "status": "done",
+      "gate": "G0",
+      "deps": [
+        "CB-P0-01"
+      ],
+      "evidence": [
+        ".github/workflows/ci.yml",
+        ".golangci.yml",
+        "Makefile"
+      ]
     }
   ]
 }

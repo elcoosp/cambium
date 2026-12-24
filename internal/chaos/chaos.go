@@ -1,10 +1,11 @@
+// Package chaos implements the chaos component.
 package chaos
 
 import "fmt"
 
-// ChaosTest represents a chaos test scenario.
+// Test represents a chaos test scenario.
 // It tests that invariants hold under various failure conditions.
-type ChaosTest struct {
+type Test struct {
 	// Name is the name of the chaos test.
 	Name string
 	// Description describes what the test does.
@@ -27,9 +28,9 @@ const (
 	FailureDiskFull FailureType = "disk-full"
 )
 
-// NewChaosTest creates a new chaos test with the given name and failures.
-func NewChaosTest(name string, failures []FailureType) *ChaosTest {
-	return &ChaosTest{
+// NewTest creates a new chaos test with the given name and failures.
+func NewTest(name string, failures []FailureType) *Test {
+	return &Test{
 		Name:        name,
 		Description: "",
 		Failures:    failures,
@@ -37,7 +38,7 @@ func NewChaosTest(name string, failures []FailureType) *ChaosTest {
 }
 
 // Run executes the chaos test and checks that invariants hold.
-func (t *ChaosTest) Run(seed int64) bool {
+func (t *Test) Run(seed int64) bool {
 	fmt.Printf("Running chaos test: %s (seed=%d)\n", t.Name, seed)
 	// Placeholder: in real implementation, would:
 	// 1. Set up the test environment
@@ -50,11 +51,11 @@ func (t *ChaosTest) Run(seed int64) bool {
 
 // RunAll runs all chaos tests with the given seeds.
 func RunAll(seeds []int64) map[string]bool {
-	tests := []*ChaosTest{
-		NewChaosTest("executor-kill", []FailureType{FailureKill}),
-		NewChaosTest("sigstop-freeze", []FailureType{FailureSIGSTOP}),
-		NewChaosTest("network-partition", []FailureType{FailurePartition}),
-		NewChaosTest("disk-full", []FailureType{FailureDiskFull}),
+	tests := []*Test{
+		NewTest("executor-kill", []FailureType{FailureKill}),
+		NewTest("sigstop-freeze", []FailureType{FailureSIGSTOP}),
+		NewTest("network-partition", []FailureType{FailurePartition}),
+		NewTest("disk-full", []FailureType{FailureDiskFull}),
 	}
 
 	results := make(map[string]bool)

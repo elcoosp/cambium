@@ -1,3 +1,4 @@
+// Package policy implements the policy component.
 package policy
 
 import (

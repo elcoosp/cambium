@@ -1,3 +1,4 @@
+// Command sweep2 runs the simulator sweep.
 package main
 
 import (

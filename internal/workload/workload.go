@@ -1,3 +1,4 @@
+// Package workload implements the workload component.
 package workload
 
 import "fmt"
@@ -24,10 +25,10 @@ func NewWorkload(repoPath string, patches []string, seeds []int64) *Workload {
 
 // ForkAndTest forks the repo, applies patches, and runs go test in parallel.
 // Returns results for each seed.
-func (w *Workload) ForkAndTest() []*WorkloadResult {
-	results := make([]*WorkloadResult, len(w.Seeds))
+func (w *Workload) ForkAndTest() []*Result {
+	results := make([]*Result, len(w.Seeds))
 	for i, seed := range w.Seeds {
-		results[i] = &WorkloadResult{Seed: seed}
+		results[i] = &Result{Seed: seed}
 		// Placeholder: in real implementation, would:
 		// 1. Fork the repo
 		// 2. Apply patch i
@@ -38,8 +39,8 @@ func (w *Workload) ForkAndTest() []*WorkloadResult {
 	return results
 }
 
-// WorkloadResult holds the results of a single fork+test run.
-type WorkloadResult struct {
+// Result holds the results of a single fork+test run.
+type Result struct {
 	// Seed is the random seed used for this run.
 	Seed int64
 	// Passed indicates if go test passed.
@@ -51,6 +52,6 @@ type WorkloadResult struct {
 }
 
 // Run executes the workload and returns results.
-func (w *Workload) Run() []*WorkloadResult {
+func (w *Workload) Run() []*Result {
 	return w.ForkAndTest()
 }

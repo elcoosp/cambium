@@ -1,3 +1,4 @@
+// Package eviction implements the eviction component.
 package eviction
 
 import (

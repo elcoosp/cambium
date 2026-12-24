@@ -1,3 +1,4 @@
+// Package layerstore implements the layerstore component.
 package layerstore
 
 import (
@@ -10,14 +11,14 @@ import (
 
 // Store stores a layer blob identified by its content hash.
 // Returns errIfExists if the layer already exists and overwrite is false.
-func Store(digest [32]byte, data []byte, overwrite bool) error {
+func Store(digest [32]byte, data []byte, overwrite bool) error { //nolint:revive // stub replaced by real CAS in CB-P3-01
 	// Implementation: write to content-addressed store
 	fmt.Printf("Storing layer %x with %d bytes\n", digest, len(data))
 	return nil
 }
 
 // Retrieve fetches a layer blob by its content hash.
-func Retrieve(digest [32]byte) ([]byte, error) {
+func Retrieve(digest [32]byte) ([]byte, error) { //nolint:revive // stub replaced by real CAS in CB-P3-01
 	// Implementation: read from content-addressed store
 	fmt.Printf("Retrieving layer %x\n", digest)
 	return nil, fmt.Errorf("layer not found")
@@ -39,11 +40,11 @@ func List() ([]LayerInfo, error) {
 }
 
 // Remove removes a layer from the store.
-func Remove(digest [32]byte) error {
+func Remove(_ [32]byte) error {
 	return nil
 }
 
 // IsPinned checks if a layer is pinned (held by a running sandbox).
-func IsPinned(digest [32]byte) bool {
+func IsPinned(_ [32]byte) bool {
 	return false
 }

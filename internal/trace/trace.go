@@ -1,3 +1,4 @@
+// Package trace implements the trace component.
 package trace
 
 import (
@@ -144,7 +145,7 @@ func generateID(rng *rand.Rand) string {
 }
 
 // randSource generates a random source string.
-func randSource(rng *rand.Rand) string {
+func randSource(_ *rand.Rand) string {
 	return "seed"
 }
 

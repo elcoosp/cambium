@@ -1,3 +1,4 @@
+// Command bench is the benchmark driver.
 package main
 
 import (

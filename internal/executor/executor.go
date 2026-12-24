@@ -1,9 +1,10 @@
+// Package executor implements the executor component.
 package executor
 
 import "fmt"
 
-// ExecutorConfig holds the configuration for an executor.
-type ExecutorConfig struct {
+// Config holds the configuration for an executor.
+type Config struct {
 	// ID uniquely identifies the executor.
 	ID uint32
 	// CgroupCPULimitMilliCPU is the CPU limit in milli-CPUs.
@@ -17,13 +18,13 @@ type ExecutorConfig struct {
 }
 
 // NewExecutor creates a new Executor with the given config.
-func NewExecutor(cfg ExecutorConfig) *Executor {
+func NewExecutor(cfg Config) *Executor {
 	return &Executor{cfg: cfg}
 }
 
 // Executor runs sandboxes.
 type Executor struct {
-	cfg ExecutorConfig
+	cfg Config
 }
 
 // Run runs a sandbox command.
@@ -33,7 +34,7 @@ func (e *Executor) Run(sandboxID uint64, cmd []string) error {
 }
 
 // Transfer transfers a layer peer.
-func (e *Executor) Transfer(layerDigest [32]byte, targetExecutor *Executor) error {
+func (e *Executor) Transfer(layerDigest [32]byte, _ *Executor) error {
 	fmt.Printf("Transferring layer %x to another executor\n", layerDigest)
 	return nil
 }

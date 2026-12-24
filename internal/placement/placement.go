@@ -1,3 +1,4 @@
+// Package placement implements the placement component.
 package placement
 
 import (
@@ -6,17 +7,20 @@ import (
 	"github.com/elcoosp/cambium/internal/model"
 )
 
+// Placer is a cost-minimizing placement policy.
 type Placer struct {
 	linkBytes int64
 	slowdown  map[string]int64
 }
 
+// Workload stage names used for slowdown lookups.
 const (
 	StageCompile = "compile"
 	StageTest    = "test"
 	StageGit     = "git"
 )
 
+// NewPlacer returns a Placer using the given link speed and slowdown table.
 func NewPlacer(linkBytes int64, slowdown map[string]int64) *Placer {
 	return &Placer{linkBytes: linkBytes, slowdown: slowdown}
 }
