@@ -134,6 +134,25 @@
         "internal/metrics/metrics.go",
         "cmd/cambium-sim/main.go"
       ]
+    },
+    {
+      "id": "CB-P1-04",
+      "title": "30-seed sweep runner with CIs, losing-region detection and figures script",
+      "status": "done",
+      "gate": "G1",
+      "deps": [
+        "CB-P1-03"
+      ],
+      "evidence": [
+        "internal/eval/sweep.go",
+        "internal/eval/sweep_test.go",
+        "tools/sweep/main.go",
+        "tools/figures/main.go",
+        "bench/raw/sweep.ndjson",
+        "bench/sweep-summary.json",
+        "docs/figures/sweep-total.svg",
+        "docs/figures/losing-regions.md"
+      ]
     }
   ]
 }

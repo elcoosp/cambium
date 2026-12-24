@@ -1,4 +1,4 @@
-.PHONY: all check fmt fmt-fix vet lint test vuln build clean
+.PHONY: all check fmt fmt-fix vet lint test vuln build eval clean
 
 all: check
 
@@ -22,6 +22,10 @@ vuln:
 
 build:
 	go build ./...
+
+eval:
+	go run ./tools/sweep
+	go run ./tools/figures
 
 check: fmt vet lint test vuln
 
