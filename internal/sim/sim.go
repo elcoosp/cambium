@@ -1,7 +1,7 @@
 package sim
 
 import (
-	"cambium/internal/model"
+	"github.com/elcoosp/cambium/internal/model"
 )
 
 // EventType identifies the type of simulation event.

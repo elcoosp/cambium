@@ -4,7 +4,7 @@ import (
 	"container/list"
 	"sort"
 
-	"cambium/internal/model"
+	"github.com/elcoosp/cambium/internal/model"
 )
 
 // LayerValue represents the computed value of a layer for eviction decisions.

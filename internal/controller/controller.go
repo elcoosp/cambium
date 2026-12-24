@@ -1,9 +1,9 @@
 package controller
 
 import (
-	"cambium/internal/model"
-	"cambium/internal/placement"
 	"fmt"
+	"github.com/elcoosp/cambium/internal/model"
+	"github.com/elcoosp/cambium/internal/placement"
 )
 
 // Controller manages sandbox placements, leases, and epochs.

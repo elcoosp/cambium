@@ -3,7 +3,7 @@ package placement
 import (
 	"sort"
 
-	"cambium/internal/model"
+	"github.com/elcoosp/cambium/internal/model"
 )
 
 type Placer struct {

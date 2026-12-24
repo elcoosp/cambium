@@ -3,8 +3,8 @@ package main
 import (
 	"fmt"
 
-	"cambium/internal/policy"
-	"cambium/internal/sim"
+	"github.com/elcoosp/cambium/internal/policy"
+	"github.com/elcoosp/cambium/internal/sim"
 )
 
 // main is a terminal demo that shows the Cambium system in action.

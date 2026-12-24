@@ -1,0 +1,17 @@
+{
+  "generated_by": "go run ./tools/status",
+  "rows": [
+    {
+      "id": "CB-P0-01",
+      "title": "Module path, dep hygiene, remove committed binary, gofmt incl tests",
+      "status": "done",
+      "gate": "G0",
+      "deps": [],
+      "evidence": [
+        "go.mod",
+        ".gitignore",
+        "internal/placement/placement.go"
+      ]
+    }
+  ]
+}

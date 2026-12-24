@@ -3,7 +3,7 @@ package policy
 import (
 	"math/rand"
 
-	"cambium/internal/model"
+	"github.com/elcoosp/cambium/internal/model"
 )
 
 // Policy implements the model Policy interface with various placement strategies.
