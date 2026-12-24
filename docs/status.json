@@ -384,6 +384,25 @@
         "bench/sweep-summary.json",
         "FAILURE_TRADEOFFS.md"
       ]
+    },
+    {
+      "id": "CB-P6-03",
+      "title": "Deterministic terminal demo and release readiness",
+      "status": "done",
+      "gate": "G6",
+      "deps": [
+        "CB-P6-01",
+        "CB-P6-02",
+        "CB-P4-03"
+      ],
+      "evidence": [
+        "cmd/demo/main.go",
+        "cmd/demo/main_test.go",
+        "docs/DEMO.md",
+        "Makefile",
+        "docs/figures/sweep-total.svg",
+        "docs/figures/losing-regions.md"
+      ]
     }
   ]
 }

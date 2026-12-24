@@ -1,4 +1,4 @@
-.PHONY: all check fmt fmt-fix vet lint test vuln build eval calibrate calibrate-smoke simtoreal clean
+.PHONY: all check fmt fmt-fix vet lint test vuln build demo eval calibrate calibrate-smoke simtoreal clean
 
 all: check
 
@@ -22,6 +22,9 @@ vuln:
 
 build:
 	go build ./...
+
+demo:
+	go run ./cmd/demo
 
 eval:
 	go run ./tools/sweep
