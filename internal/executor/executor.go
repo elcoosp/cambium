@@ -44,6 +44,14 @@ func (e *ExitError) Unwrap() error { return ErrNonZeroExit }
 // Config.MaxOutputBytes overrides it.
 const DefaultMaxOutputBytes = 4 << 20
 
+// Default RLIMIT values applied to executed commands.
+const (
+	// DefaultMaxOpenFiles is the default RLIMIT_NOFILE soft/hard limit.
+	DefaultMaxOpenFiles uint64 = 256
+	// DefaultMaxFileBytes is the default RLIMIT_FSIZE limit (256 MiB).
+	DefaultMaxFileBytes int64 = 256 << 20
+)
+
 // Config holds the configuration for an executor.
 type Config struct {
 	// ID uniquely identifies the executor.
@@ -67,6 +75,12 @@ type Config struct {
 	// MaxOutputBytes bounds captured stdout and stderr. Zero uses
 	// DefaultMaxOutputBytes; negative means unlimited.
 	MaxOutputBytes int64
+	// MaxOpenFiles sets RLIMIT_NOFILE for executed commands. Zero uses
+	// DefaultMaxOpenFiles.
+	MaxOpenFiles uint64
+	// MaxFileBytes sets RLIMIT_FSIZE in bytes for executed commands. Zero
+	// uses DefaultMaxFileBytes; negative means unlimited.
+	MaxFileBytes int64
 }
 
 // Result holds the outcome of a command.
@@ -109,6 +123,15 @@ func NewExecutor(cfg Config) (*Executor, error) {
 	case maxOut < 0:
 		maxOut = 0
 	}
+	if cfg.MaxOpenFiles == 0 {
+		cfg.MaxOpenFiles = DefaultMaxOpenFiles
+	}
+	switch {
+	case cfg.MaxFileBytes == 0:
+		cfg.MaxFileBytes = DefaultMaxFileBytes
+	case cfg.MaxFileBytes < 0:
+		cfg.MaxFileBytes = 0
+	}
 	e := &Executor{
 		cfg:      cfg,
 		cacheDir: cfg.CacheDir,
@@ -143,7 +166,10 @@ func (e *Executor) Run(ctx context.Context, sandboxID uint64, argv []string) (Re
 		return res, fmt.Errorf("executor: create sandbox dir: %w", err)
 	}
 
-	cmd := exec.CommandContext(ctx, argv[0], argv[1:]...) //nolint:gosec // argv is passed directly without a shell; the caller chooses the program
+	cmd, err := buildCommand(ctx, e.cfg, argv)
+	if err != nil {
+		return res, fmt.Errorf("executor: prepare command: %w", err)
+	}
 	cmd.Dir = workDir
 	cmd.Env = e.env()
 	configureProcessGroup(cmd)

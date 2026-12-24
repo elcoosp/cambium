@@ -18,6 +18,17 @@ import (
 // not available on this platform; use mTLS instead.
 var ErrPeerCredUnsupported = errors.New("controller: unix peer credentials require Linux; use mTLS")
 
+// MaxMessageBytes bounds every gRPC request and response accepted or sent by
+// the controller server, so a single call cannot force unbounded allocation.
+const MaxMessageBytes = 8 << 20
+
+func serverOptions() []grpc.ServerOption {
+	return []grpc.ServerOption{
+		grpc.MaxRecvMsgSize(MaxMessageBytes),
+		grpc.MaxSendMsgSize(MaxMessageBytes),
+	}
+}
+
 // ServerTLSConfig builds a server TLS config that requires and verifies client
 // certificates (mutual TLS).
 func ServerTLSConfig(certPEM, keyPEM, clientCAPEM []byte) (*tls.Config, error) {
@@ -63,7 +74,7 @@ func grpcServerWithTLS(tlsCfg *tls.Config) (*grpc.Server, error) {
 	if tlsCfg.ClientAuth != tls.RequireAndVerifyClientCert {
 		return nil, errors.New("controller: mTLS must require client certificates")
 	}
-	return grpc.NewServer(grpc.Creds(credentials.NewTLS(tlsCfg))), nil
+	return grpc.NewServer(append(serverOptions(), grpc.Creds(credentials.NewTLS(tlsCfg)))...), nil
 }
 
 // ServeMutualTLS serves the controller API on lis with mandatory mutual TLS.
@@ -84,7 +95,9 @@ func DialMutualTLS(addr string, tlsCfg *tls.Config) (*grpc.ClientConn, error) {
 	if tlsCfg.RootCAs == nil {
 		return nil, errors.New("controller: client root CAs required")
 	}
-	return grpc.NewClient("passthrough:///"+addr, grpc.WithTransportCredentials(credentials.NewTLS(tlsCfg)))
+	return grpc.NewClient("passthrough:///"+addr,
+		grpc.WithTransportCredentials(credentials.NewTLS(tlsCfg)),
+		grpc.WithDefaultCallOptions(grpc.MaxCallRecvMsgSize(MaxMessageBytes), grpc.MaxCallSendMsgSize(MaxMessageBytes)))
 }
 
 func serveWithShutdown(ctx context.Context, srv *grpc.Server, lis net.Listener) error {

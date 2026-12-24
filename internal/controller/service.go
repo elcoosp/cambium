@@ -145,9 +145,23 @@ func clusterFromProto(req *cambiumv1.PlaceRequest) (*model.Cluster, []model.Sand
 		if err != nil {
 			return nil, nil, err
 		}
+		if l.GetBytes() < 0 {
+			return nil, nil, fmt.Errorf("layer %x has negative bytes", id[:4])
+		}
 		view.Layers[id] = model.Layer{ID: id, Bytes: l.GetBytes()}
 	}
 	for _, h := range req.GetHosts() {
+		capacity, err := resourcesFromProto(h.GetCapacity())
+		if err != nil {
+			return nil, nil, fmt.Errorf("host %d capacity: %w", h.GetId(), err)
+		}
+		free, err := resourcesFromProto(h.GetFree())
+		if err != nil {
+			return nil, nil, fmt.Errorf("host %d free: %w", h.GetId(), err)
+		}
+		if h.GetRunning() < 0 || h.GetLinkBytes() < 0 || h.GetCacheBytes() > math.MaxInt64 {
+			return nil, nil, fmt.Errorf("host %d has negative resources", h.GetId())
+		}
 		cached := make(map[model.LayerID]struct{}, len(h.GetCached()))
 		for _, raw := range h.GetCached() {
 			id, err := layerID(raw)
@@ -158,8 +172,8 @@ func clusterFromProto(req *cambiumv1.PlaceRequest) (*model.Cluster, []model.Sand
 		}
 		view.Hosts = append(view.Hosts, model.Host{
 			ID:         h.GetId(),
-			Capacity:   resourcesFromProto(h.GetCapacity()),
-			Free:       resourcesFromProto(h.GetFree()),
+			Capacity:   capacity,
+			Free:       free,
 			Running:    int(h.GetRunning()),
 			Cached:     cached,
 			Pinned:     map[model.LayerID]struct{}{},
@@ -177,21 +191,28 @@ func clusterFromProto(req *cambiumv1.PlaceRequest) (*model.Cluster, []model.Sand
 			}
 			layers = append(layers, id)
 		}
+		demand, err := resourcesFromProto(sb.GetDemand())
+		if err != nil {
+			return nil, nil, fmt.Errorf("sandbox %d demand: %w", sb.GetId(), err)
+		}
 		batch = append(batch, model.Sandbox{
 			ID:     model.SandboxID(sb.GetId()),
 			Parent: model.SandboxID(sb.GetParent()),
 			Layers: layers,
-			Demand: resourcesFromProto(sb.GetDemand()),
+			Demand: demand,
 		})
 	}
 	return view, batch, nil
 }
 
-func resourcesFromProto(r *cambiumv1.Resources) model.Resources {
+func resourcesFromProto(r *cambiumv1.Resources) (model.Resources, error) {
 	if r == nil {
-		return model.Resources{}
+		return model.Resources{}, nil
 	}
-	return model.Resources{MilliCPU: r.GetMilliCpu(), MemBytes: r.GetMemBytes()}
+	if r.GetMilliCpu() < 0 || r.GetMemBytes() < 0 {
+		return model.Resources{}, fmt.Errorf("negative resource value (milli_cpu=%d mem_bytes=%d)", r.GetMilliCpu(), r.GetMemBytes())
+	}
+	return model.Resources{MilliCPU: r.GetMilliCpu(), MemBytes: r.GetMemBytes()}, nil
 }
 
 func layerID(raw []byte) (model.LayerID, error) {

@@ -290,6 +290,9 @@ func (c *Controller) ReportState(report ExecutorReport) (epoch uint64, restored 
 		if rs.SandboxID == 0 {
 			return 0, 0, errors.New("controller: reported sandbox with zero id")
 		}
+		if rs.Demand.MilliCPU < 0 || rs.Demand.MemBytes < 0 {
+			return 0, 0, fmt.Errorf("controller: reported sandbox %d has negative demand", rs.SandboxID)
+		}
 		if !rs.ExpiresAt.After(now) {
 			continue
 		}

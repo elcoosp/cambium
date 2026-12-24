@@ -299,3 +299,29 @@ func TestThrottleAndResources(t *testing.T) {
 		t.Fatalf("GetResources = (%d, %d), want (500, %d)", cpu, mem, 1<<20)
 	}
 }
+
+func TestRunAppliesRLimits(t *testing.T) {
+	if !rlimitsEnforced() {
+		t.Skip("rlimits unsupported on this platform")
+	}
+	e := newTestExecutor(t, Config{ID: 1, MaxOpenFiles: 64})
+	res, err := e.Run(context.Background(), 1, []string{"/bin/sh", "-c", "ulimit -n; ulimit -c"})
+	if err != nil {
+		t.Fatalf("Run: %v", err)
+	}
+	lines := strings.Split(strings.TrimSpace(string(res.Stdout)), "\n")
+	if len(lines) < 2 || strings.TrimSpace(lines[0]) != "64" {
+		t.Fatalf("ulimit -n output = %q, want 64", string(res.Stdout))
+	}
+	if strings.TrimSpace(lines[1]) != "0" {
+		t.Fatalf("ulimit -c output = %q, want 0", lines[1])
+	}
+	def := newTestExecutor(t, Config{ID: 1})
+	res, err = def.Run(context.Background(), 2, []string{"/bin/sh", "-c", "ulimit -n"})
+	if err != nil {
+		t.Fatalf("Run default: %v", err)
+	}
+	if got := strings.TrimSpace(string(res.Stdout)); got != "256" {
+		t.Fatalf("default ulimit -n = %q, want 256", got)
+	}
+}

@@ -197,3 +197,16 @@ func TestBucketWaitSplitsAboveBurst(t *testing.T) {
 	}
 	t.Fatal("Wait did not finish after clock advances")
 }
+
+func TestFetchRejectsLayerOverMaxBytes(t *testing.T) {
+	data := bytes.Repeat([]byte("x"), 1000)
+	id := layerDigest(data)
+	f := &Fetcher{MaxBytes: 100}
+	_, err := f.Fetch(context.Background(), id, []Holder{staticHolder{name: "peer", data: data}}, nil)
+	if !errors.Is(err, ErrLayerTooLarge) {
+		t.Fatalf("err = %v, want ErrLayerTooLarge", err)
+	}
+	if !errors.Is(err, ErrNoSource) {
+		t.Fatalf("err = %v, want ErrNoSource wrapper", err)
+	}
+}
