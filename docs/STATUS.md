@@ -28,3 +28,4 @@ Row-by-row evidence log. Generated summary: `docs/status.json` (`go run ./tools/
 | 2026-12-24 | CB-P2-03 | P2-03 | Explain API + cambium-explain CLI (text/JSON, trace file or flags); golden explain outputs committed; ties and not-found tested |
 | 2026-12-24 | CB-P2-04 | P2-04 | bounded admission queue (EDF, overflow reject, expired reported); injected virtual clock; rapid I1 property over zero-fit hosts |
 | 2026-12-24 | CB-P2-02 | P2-02 | open-loop latency harness (fixed intended times, latency from intended); 32x100 pass: p50 146.9us p99 768.1us p999 3.87ms on a heavily shared host |
+| 2026-12-24 | CB-P5-01 | P5-01 | real chaos harness: SIGKILL + SIGSTOP on executor process groups, TCP proxy partition with origin fallback, layerstore quota exhaustion; 500/500 seeded runs (125 seeds x 4) pass I1-I3 checks |

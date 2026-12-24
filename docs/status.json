@@ -356,6 +356,23 @@
       ]
     },
     {
+      "id": "CB-P5-01",
+      "title": "Real chaos harness with seeded SIGKILL, SIGSTOP, TCP partition and disk-full injections",
+      "status": "done",
+      "gate": "G5",
+      "deps": [
+        "CB-P4-03"
+      ],
+      "evidence": [
+        "internal/chaos/chaos.go",
+        "internal/chaos/failures.go",
+        "internal/chaos/signal_unix.go",
+        "internal/chaos/netns_linux.go",
+        "internal/chaos/chaos_test.go",
+        "tools/chaos/main.go"
+      ]
+    },
+    {
       "id": "CB-P6-01",
       "title": "Ledger-backed claims validator",
       "status": "done",
