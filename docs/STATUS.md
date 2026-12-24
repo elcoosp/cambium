@@ -19,3 +19,8 @@ Row-by-row evidence log. Generated summary: `docs/status.json` (`go run ./tools/
 | 2026-12-24 | CB-P4-01 | P4-01 | real git fixture: 32 branches pass and journal as NDJSON; ctx cancellation stops processes |
 | 2026-12-24 | CB-P4-02 | P4-02 | full calibration on M4: compile 2.88x, git 2.09x, test 2.31x; table+raw+3 ledger rows; smoke mode in CI |
 | 2026-12-24 | CB-P4-03 | P4-03 | sim-to-real report generated with error bars (N=4 -66.0%, N=8 +40.3%, N=16 +47.8%); method + divergence documented |
+| 2026-12-24 | CB-P3-01 | P3-01 | real CAS: sha256-verified reads, atomic temp+fsync+rename writes, digest path validation, pins, quota, List/Remove; crash-restart test passes |
+| 2026-12-24 | CB-P3-02 | P3-02 | executor runs compiled argv directly with env whitelist, process-group cancel, per-host cache dir; cgroup v2 limits Linux-tagged (Linux-only test skipped on macOS) |
+| 2026-12-24 | CB-P3-03 | P3-03 | workspace forks: Linux overlayfs build-tagged with copy fallback; sentinel isolation test; Linux-only overlay test skipped on macOS |
+| 2026-12-24 | CB-P3-04 | P3-04 | cambiumd gRPC service: injected-clock leases, epoch fencing (ErrStaleEpoch), idempotent placement, restart rebuild from reports, mTLS + Linux SO_PEERCRED UDS; executor lease self-stop; Linux UDS tests build-tagged/skipped on macOS |
+| 2026-12-24 | CB-P3-05 | P3-05 | throttled peer transfer: token bucket with injected clock, mid-stream source-death fallback to another holder then origin (20 seeded cases) |

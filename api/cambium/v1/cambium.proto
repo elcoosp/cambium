@@ -1,0 +1,107 @@
+syntax = "proto3";
+
+package cambium.v1;
+
+option go_package = "github.com/elcoosp/cambium/api/cambium/v1;cambiumv1";
+
+service Cambium {
+  rpc Place(PlaceRequest) returns (PlaceResponse);
+  rpc GrantLease(LeaseRequest) returns (LeaseReply);
+  rpc RenewLease(LeaseRequest) returns (LeaseReply);
+  rpc RevokeLease(LeaseRequest) returns (LeaseReply);
+  rpc SubmitResult(SubmitResultRequest) returns (SubmitResultReply);
+  rpc ReportState(ReportStateRequest) returns (ReportStateReply);
+}
+
+message Resources {
+  int64 milli_cpu = 1;
+  int64 mem_bytes = 2;
+}
+
+message Layer {
+  bytes id = 1;
+  int64 bytes = 2;
+}
+
+message Sandbox {
+  uint64 id = 1;
+  uint64 parent = 2;
+  repeated bytes layers = 3;
+  Resources demand = 4;
+}
+
+message Host {
+  uint32 id = 1;
+  Resources capacity = 2;
+  Resources free = 3;
+  int32 running = 4;
+  repeated bytes cached = 5;
+  int64 link_bytes = 6;
+  uint64 cache_bytes = 7;
+}
+
+message Reason {
+  int64 transfer_ns = 1;
+  int64 contention_ns = 2;
+  int64 eviction_ns = 3;
+}
+
+message Assignment {
+  uint64 sandbox = 1;
+  uint32 host = 2;
+  Reason reason = 3;
+}
+
+message PlaceRequest {
+  string request_id = 1;
+  repeated Sandbox batch = 2;
+  repeated Host hosts = 3;
+  repeated Layer layers = 4;
+}
+
+message PlaceResponse {
+  repeated Assignment assignments = 1;
+}
+
+message LeaseRequest {
+  uint64 sandbox_id = 1;
+  uint32 executor_id = 2;
+  int64 ttl_nanos = 3;
+}
+
+message LeaseReply {
+  uint64 sandbox_id = 1;
+  uint32 executor_id = 2;
+  uint64 epoch = 3;
+  int64 expires_unix_nano = 4;
+}
+
+message SubmitResultRequest {
+  uint64 sandbox_id = 1;
+  uint32 executor_id = 2;
+  uint64 epoch = 3;
+}
+
+message SubmitResultReply {
+  bool accepted = 1;
+}
+
+message ReportedSandbox {
+  uint64 sandbox_id = 1;
+  uint64 parent = 2;
+  uint32 host = 3;
+  int64 milli_cpu = 4;
+  int64 mem_bytes = 5;
+  int64 expires_unix_nano = 6;
+}
+
+message ReportStateRequest {
+  uint32 executor_id = 1;
+  uint64 epoch = 2;
+  repeated ReportedSandbox running = 3;
+}
+
+message ReportStateReply {
+  uint64 epoch = 1;
+  uint32 restored = 2;
+}

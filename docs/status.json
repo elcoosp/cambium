@@ -155,6 +155,92 @@
       ]
     },
     {
+      "id": "CB-P3-01",
+      "title": "Real content-addressed layer store with sha256 reads, atomic writes, pins and quota",
+      "status": "done",
+      "gate": "G3",
+      "deps": [
+        "CB-P0-04"
+      ],
+      "evidence": [
+        "internal/layerstore/layerstore.go",
+        "internal/layerstore/layerstore_test.go"
+      ]
+    },
+    {
+      "id": "CB-P3-02",
+      "title": "Executor command runner with argv exec, process-group cancel, env whitelist and cgroup v2 limits",
+      "status": "done",
+      "gate": "G3",
+      "deps": [
+        "CB-P3-01"
+      ],
+      "evidence": [
+        "internal/executor/executor.go",
+        "internal/executor/proc_unix.go",
+        "internal/executor/limits_linux.go",
+        "internal/executor/limits_other.go",
+        "internal/executor/executor_test.go",
+        "internal/executor/limits_linux_test.go",
+        "internal/executor/limits_other_test.go"
+      ]
+    },
+    {
+      "id": "CB-P3-03",
+      "title": "overlayfs workspaces on Linux with documented copy fallback",
+      "status": "done",
+      "gate": "G3",
+      "deps": [
+        "CB-P3-02"
+      ],
+      "evidence": [
+        "internal/workspace/workspace.go",
+        "internal/workspace/overlay_linux.go",
+        "internal/workspace/overlay_other.go",
+        "internal/workspace/workspace_test.go",
+        "internal/workspace/overlay_linux_test.go",
+        "internal/workspace/overlay_other_test.go"
+      ]
+    },
+    {
+      "id": "CB-P3-04",
+      "title": "cambiumd gRPC controller daemon with leases, epoch fencing, idempotent placement and restart rebuild",
+      "status": "done",
+      "gate": "G3",
+      "deps": [
+        "CB-P3-03"
+      ],
+      "evidence": [
+        "api/cambium/v1/cambium.proto",
+        "api/cambium/v1/cambium.pb.go",
+        "api/cambium/v1/cambium_grpc.pb.go",
+        "internal/clock/clock.go",
+        "internal/controller/controller.go",
+        "internal/controller/service.go",
+        "internal/controller/transport.go",
+        "internal/controller/transport_linux.go",
+        "internal/controller/transport_other.go",
+        "internal/controller/controller_test.go",
+        "internal/controller/tls_test.go",
+        "internal/controller/transport_linux_test.go",
+        "internal/executor/executor.go",
+        "cmd/cambiumd/main.go"
+      ]
+    },
+    {
+      "id": "CB-P3-05",
+      "title": "Throttled peer transfer with token bucket and holder-then-origin retry",
+      "status": "done",
+      "gate": "G3",
+      "deps": [
+        "CB-P3-04"
+      ],
+      "evidence": [
+        "internal/transfer/transfer.go",
+        "internal/transfer/transfer_test.go"
+      ]
+    },
+    {
       "id": "CB-P4-01",
       "title": "Real workload driver forks a Go repo, applies patches and runs go test with bounded concurrency",
       "status": "done",
