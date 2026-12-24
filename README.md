@@ -14,7 +14,7 @@
 
 ## What is real today
 
-Roadmap rows CB-P0-01 through CB-P6-03 are implemented; row-by-row evidence lives in [`docs/STATUS.md`](docs/STATUS.md) and [`docs/status.json`](docs/status.json). Linux-only paths (cgroup v2, overlayfs, UDS peer credentials) are build-tagged and cross-compiled on macOS; their tests run on Linux CI.
+Roadmap rows CB-P0-01 through CB-P6-03 are implemented; row-by-row evidence lives in [`docs/STATUS.md`](docs/STATUS.md) and [`docs/status.json`](docs/status.json). Linux-only paths (cgroup v2, overlayfs, UDS peer credentials) are build-tagged and cross-compiled on macOS; the full suite including those tests was executed green in a privileged Linux container (`golang:1.27.5`), and CI runs it natively on Ubuntu.
 
 | Component | State | Notes |
 |---|---|---|
