@@ -155,6 +155,19 @@
       ]
     },
     {
+      "id": "CB-P3-01",
+      "title": "Real content-addressed layer store with sha256 reads, atomic writes, pins and quota",
+      "status": "done",
+      "gate": "G3",
+      "deps": [
+        "CB-P0-04"
+      ],
+      "evidence": [
+        "internal/layerstore/layerstore.go",
+        "internal/layerstore/layerstore_test.go"
+      ]
+    },
+    {
       "id": "CB-P6-01",
       "title": "Ledger-backed claims validator",
       "status": "done",
