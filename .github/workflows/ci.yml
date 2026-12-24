@@ -26,3 +26,4 @@ jobs:
       - uses: actions/setup-go@v5
         with: { go-version: '1.27.5', cache: true }
       - run: go run ./cmd/cambium-sim -seeds 1 -fanout 4 -depth 2
+      - run: make calibrate-smoke

@@ -1,4 +1,4 @@
-.PHONY: all check fmt fmt-fix vet lint test vuln build eval clean
+.PHONY: all check fmt fmt-fix vet lint test vuln build eval calibrate calibrate-smoke clean
 
 all: check
 
@@ -26,6 +26,12 @@ build:
 eval:
 	go run ./tools/sweep
 	go run ./tools/figures
+
+calibrate:
+	go run ./tools/calibrate -mode full -ledger bench/ledger.jsonl
+
+calibrate-smoke:
+	@tmp=$$(mktemp -d); go run ./tools/calibrate -mode smoke -out $$tmp/slowdown.json -raw $$tmp/slowdown.txt; rm -rf $$tmp
 
 check: fmt vet lint test vuln claims
 

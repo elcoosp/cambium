@@ -169,6 +169,25 @@
       ]
     },
     {
+      "id": "CB-P4-02",
+      "title": "Measured slowdown tables from the real workload driver, reproducible calibration and ledger rows",
+      "status": "done",
+      "gate": "G4",
+      "deps": [
+        "CB-P4-01"
+      ],
+      "evidence": [
+        "internal/calibrate/calibrate.go",
+        "internal/calibrate/calibrate_test.go",
+        "internal/slowdown/document.go",
+        "tools/calibrate/main.go",
+        "bench/slowdown.json",
+        "bench/raw/slowdown_2982c70.txt",
+        "bench/ledger.jsonl",
+        "Makefile"
+      ]
+    },
+    {
       "id": "CB-P6-01",
       "title": "Ledger-backed claims validator",
       "status": "done",
