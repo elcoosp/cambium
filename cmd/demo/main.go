@@ -4,7 +4,6 @@ package main
 import (
 	"fmt"
 
-	"github.com/elcoosp/cambium/internal/policy"
 	"github.com/elcoosp/cambium/internal/sim"
 )
 
@@ -12,15 +11,6 @@ import (
 // It demonstrates the simulator and policy strategies.
 func main() {
 	fmt.Println("=== Cambium Terminal Demo ===")
-
-	// Demonstrate the 4 policy strategies by creating Policies
-	fmt.Println("--- Policy Strategies ---")
-	for i := 0; i < 4; i++ {
-		// Each Policy has a Place method; we just verify it compiles
-		p := policy.NewPolicy(int64(i))
-		_ = p
-		fmt.Printf("Policy %d: created\n", i)
-	}
 
 	// Run the simulator with a simple trace
 	fmt.Println("\n--- Running Simulator ---")

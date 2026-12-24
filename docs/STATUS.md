@@ -9,3 +9,4 @@ Row-by-row evidence log. Generated summary: `docs/status.json` (`go run ./tools/
 | 2026-12-24 | CB-P0-03 | P0-03 | placement golden scenarios (13) + rapid property tests pass; lint 0 issues |
 | 2026-12-24 | CB-P0-04 | P0-04 | invariant checkers + pinned byte LRU + honest baselines; rapid I1/I5 green; lint 0 issues |
 | 2026-12-24 | CB-P0-05 | P0-05 | goleak moved to TestMain; policy core coverage model 94.9 / placement 93.8 / eviction 84.9 / policy 94.4; race tests green |
+| 2026-12-24 | CB-P0-06 | P0-06 | README/FAILURE_TRADEOFFS rewritten without unmeasured claims; print-only commands removed |
