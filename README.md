@@ -29,7 +29,8 @@ This repository is mid-hardening. The table below is the honest status of every 
 | `internal/metrics` | Implemented, tested | Injected-clock event rate, sorted deterministic `Summary()`. |
 | `internal/admission` | Implemented, tested | Bounded admission queue with deadlines: earliest-deadline-first, rejects on overflow, expires against an injected virtual clock, no overcommit (rapid I1 property). |
 | `internal/layerstore`, `internal/executor`, `internal/controller` | Placeholder | Live-system implementations land in CB-P3-01..04. |
-| `internal/chaos`, `internal/workload` | Placeholder | Real implementations land in CB-P4-01 and CB-P5-01. |
+| `internal/chaos` | Implemented, tested | Seeded real-failure harness: SIGKILL/SIGSTOP on executor process groups, TCP proxy partition with origin fallback, layerstore quota exhaustion; 500 seeded runs check I1-I3. |
+| `internal/workload` | Implemented, tested | Real git fork/workload driver with NDJSON journal. |
 
 ## Build and test
 

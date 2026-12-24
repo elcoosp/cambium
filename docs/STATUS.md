@@ -29,3 +29,7 @@ Row-by-row evidence log. Generated summary: `docs/status.json` (`go run ./tools/
 | 2026-12-24 | CB-P2-04 | P2-04 | bounded admission queue (EDF, overflow reject, expired reported); injected virtual clock; rapid I1 property over zero-fit hosts |
 | 2026-12-24 | CB-P2-02 | P2-02 | open-loop latency harness (fixed intended times, latency from intended); 32x100 pass: p50 146.9us p99 768.1us p999 3.87ms on a heavily shared host |
 | 2026-12-24 | CB-P6-03 | P6-03 | `make demo` twice byte-identical (sha256 7928b230…); explain CLI matches demo trace; fresh clone reproduces demo + figures; tag ready after review |
+| 2026-12-24 | CB-P2-02 | P2-02 | open-loop latency harness (fixed intended times, latency from intended); 32x100 pass: p50 146.9us p99 768.1us p999 3.87ms on a heavily shared host |
+| 2026-12-24 | CB-P5-01 | P5-01 | real chaos harness: SIGKILL + SIGSTOP on executor process groups, TCP proxy partition with origin fallback, layerstore quota exhaustion; 500/500 seeded runs (125 seeds x 4) pass I1-I3 checks |
+| 2026-12-24 | CB-P5-02 | P5-02 | security pass: executor RLIMITs via no-shell re-exec helper, gRPC 8MiB message caps, negative input validation, transfer MaxBytes, pinned govulncheck v1.11.0; docs/SECURITY.md item-by-item with code/test pointers and risk acceptances |
+| 2026-12-24 | CB-P5-03 | P5-03 | fuzz decoders: trace, slowdown document, digest parser, protobuf PlaceRequest, admission ops, explain; all 6 targets pass 60s local campaigns (0.2M-6.5M execs); nightly.yml runs each 10m; CI smoke fast |

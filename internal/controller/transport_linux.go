@@ -36,7 +36,7 @@ func ServeUnix(ctx context.Context, socketPath string, allowedUID uint32, ctrl *
 	defer func() { _ = os.Remove(socketPath) }()
 
 	authLis := &peerCredListener{Listener: lis, uid: allowedUID}
-	srv := grpc.NewServer()
+	srv := grpc.NewServer(serverOptions()...)
 	cambiumv1.RegisterCambiumServer(srv, NewServer(ctrl))
 	return serveWithShutdown(ctx, srv, authLis)
 }

@@ -24,10 +24,17 @@ var (
 	// ErrChecksumMismatch marks a corrupted or truncated stream; Fetch retries
 	// another source before failing.
 	ErrChecksumMismatch = errors.New("transfer: layer checksum mismatch")
+	// ErrLayerTooLarge is returned when a source streams more than the
+	// fetcher's MaxBytes, bounding memory used by one fetch.
+	ErrLayerTooLarge = errors.New("transfer: layer exceeds max bytes")
 )
 
 // DefaultChunkBytes is the read/write unit throttled by the token bucket.
 const DefaultChunkBytes = 32 * 1024
+
+// DefaultMaxBytes bounds the size of a single fetched layer when
+// Fetcher.MaxBytes is zero.
+const DefaultMaxBytes int64 = 1 << 30
 
 // Bucket is a byte token bucket. A rate of zero or less disables throttling.
 type Bucket struct {
@@ -131,6 +138,9 @@ type Fetcher struct {
 	Bucket *Bucket
 	// ChunkBytes bounds each throttled read (default DefaultChunkBytes).
 	ChunkBytes int
+	// MaxBytes bounds the total bytes accepted from one source (default
+	// DefaultMaxBytes; negative means unlimited).
+	MaxBytes int64
 }
 
 // Fetch tries each holder in order, then origin. A source that fails to open,
@@ -140,6 +150,12 @@ func (f *Fetcher) Fetch(ctx context.Context, id model.LayerID, holders []Holder,
 	chunk := f.ChunkBytes
 	if chunk <= 0 {
 		chunk = DefaultChunkBytes
+	}
+	maxBytes := f.MaxBytes
+	if maxBytes == 0 {
+		maxBytes = DefaultMaxBytes
+	} else if maxBytes < 0 {
+		maxBytes = 0
 	}
 	sources := make([]Holder, 0, len(holders)+1)
 	for _, h := range holders {
@@ -157,7 +173,7 @@ func (f *Fetcher) Fetch(ctx context.Context, id model.LayerID, holders []Holder,
 			return FetchResult{}, err
 		}
 		attempts++
-		data, err := f.fetchOne(ctx, id, src, chunk)
+		data, err := f.fetchOne(ctx, id, src, chunk, maxBytes)
 		if err == nil {
 			return FetchResult{Data: data, Source: src.Name(), Attempts: attempts}, nil
 		}
@@ -169,7 +185,7 @@ func (f *Fetcher) Fetch(ctx context.Context, id model.LayerID, holders []Holder,
 	return FetchResult{Attempts: attempts}, fmt.Errorf("%w: %w", ErrNoSource, lastErr)
 }
 
-func (f *Fetcher) fetchOne(ctx context.Context, id model.LayerID, src Holder, chunk int) ([]byte, error) {
+func (f *Fetcher) fetchOne(ctx context.Context, id model.LayerID, src Holder, chunk int, maxBytes int64) ([]byte, error) {
 	rc, err := src.Open(ctx, id)
 	if err != nil {
 		return nil, err
@@ -182,6 +198,9 @@ func (f *Fetcher) fetchOne(ctx context.Context, id model.LayerID, src Holder, ch
 	for {
 		n, readErr := rc.Read(buf)
 		if n > 0 {
+			if maxBytes > 0 && int64(len(out)) > maxBytes-int64(n) {
+				return nil, fmt.Errorf("%w: limit %d", ErrLayerTooLarge, maxBytes)
+			}
 			if f.Bucket != nil {
 				if err := f.Bucket.Wait(ctx, int64(n)); err != nil {
 					return nil, err

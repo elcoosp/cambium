@@ -356,6 +356,63 @@
       ]
     },
     {
+      "id": "CB-P5-01",
+      "title": "Real chaos harness with seeded SIGKILL, SIGSTOP, TCP partition and disk-full injections",
+      "status": "done",
+      "gate": "G5",
+      "deps": [
+        "CB-P4-03"
+      ],
+      "evidence": [
+        "internal/chaos/chaos.go",
+        "internal/chaos/failures.go",
+        "internal/chaos/signal_unix.go",
+        "internal/chaos/netns_linux.go",
+        "internal/chaos/chaos_test.go",
+        "tools/chaos/main.go"
+      ]
+    },
+    {
+      "id": "CB-P5-02",
+      "title": "Security pass over CAS, gRPC transport, executor, bounded inputs and logging",
+      "status": "done",
+      "gate": "G5",
+      "deps": [
+        "CB-P5-01"
+      ],
+      "evidence": [
+        "docs/SECURITY.md",
+        "internal/executor/rlimit_unix.go",
+        "internal/executor/rlimit_other.go",
+        "internal/executor/executor_test.go",
+        "internal/controller/transport.go",
+        "internal/controller/service.go",
+        "internal/controller/security_test.go",
+        "internal/controller/controller.go",
+        "internal/transfer/transfer.go",
+        ".github/workflows/ci.yml"
+      ]
+    },
+    {
+      "id": "CB-P5-03",
+      "title": "Fuzz every decoder, commit seed corpora, add nightly 10-minute fuzz workflow",
+      "status": "done",
+      "gate": "G5",
+      "deps": [
+        "CB-P5-02"
+      ],
+      "evidence": [
+        "internal/trace/trace_test.go",
+        "internal/slowdown/document_fuzz_test.go",
+        "internal/layerstore/layerstore_fuzz_test.go",
+        "internal/controller/security_test.go",
+        "internal/admission/admission_fuzz_test.go",
+        "internal/placement/explain_fuzz_test.go",
+        ".github/workflows/nightly.yml",
+        ".github/workflows/ci.yml"
+      ]
+    },
+    {
       "id": "CB-P6-01",
       "title": "Ledger-backed claims validator",
       "status": "done",
