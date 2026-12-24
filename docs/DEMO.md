@@ -127,6 +127,50 @@ the committed ones byte for byte.
 
 ## Fresh clone verification
 
-See the bottom of this file after the release verification run. (Commands:
-`make demo`, the explain CLI above, `make eval`, `git status --short`,
-`go run ./tools/claims`.)
+Verified on 2026-12-24 from a fresh clone of `cb-p6-release`:
+
+```bash
+git clone --branch cb-p6-release --depth 1 https://github.com/elcoosp/cambium.git /tmp/cambium-fresh-clone
+cd /tmp/cambium-fresh-clone
+make demo > /tmp/fresh-demo.txt
+shasum -a 256 /tmp/fresh-demo.txt
+go run ./cmd/cambium-explain -seed 7 -fanout 3 -depth 2 -hosts 4 \
+  -link 10000000 -cache 1048576 -slowdown 1000000 -sandbox 10
+make eval
+git status --short
+go run ./tools/claims
+go test -count=1 ./cmd/demo
+```
+
+Observed output at commit `c334a83`:
+
+```text
+clone commit: c334a83
+=== make demo ===
+62043ec9581315a2f0962e3d4e7e4e8cfa34a85f655532e07416f5f5d1e028fe  /tmp/fresh-demo.txt
+=== explain CLI ===
+sandbox 10 -> host 3
+chosen reason: transfer=249300ns contention=1000000ns eviction=0ns total=1249300ns
+candidates:
+  host 1 higher-cost transfer=455400ns contention=1000000ns eviction=0ns total=1455400ns
+  host 2 higher-cost transfer=455400ns contention=1000000ns eviction=0ns total=1455400ns
+  host 3 chosen transfer=249300ns contention=1000000ns eviction=0ns total=1249300ns
+  host 4 higher-cost transfer=1274600ns contention=0ns eviction=0ns total=1274600ns
+=== make eval ===
+go run ./tools/sweep
+wrote 4800 raw rows, 160 summary rows, 0 losing configs
+go run ./tools/figures
+figures regenerated
+=== git status after eval ===
+(empty; regenerated raw rows, summary, SVG and losing-region table match committed files)
+=== claims ===
+claims: 8 ledger row(s), all claims resolve
+=== demo test ===
+ok  github.com/elcoosp/cambium/cmd/demo 0.811s
+```
+
+The `make demo` output (including make's echoed command line) matches the
+transcript above byte for byte. The program output alone hashes to
+`7928b230bcb1818c8fd1ee7d57eba5e38ef210f11a0c11b3f60ce0a8a60bdc28` in both the
+working repo and the fresh clone; `/tmp/fresh-demo.txt` hashes differently only
+because `make` echoes its `go run ./cmd/demo` command line first.
