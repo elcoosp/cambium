@@ -155,6 +155,70 @@
       ]
     },
     {
+      "id": "CB-P2-01",
+      "title": "Interned bitset hot path behind the unchanged Policy/Placer contract",
+      "status": "done",
+      "gate": "G2",
+      "deps": [
+        "CB-P1-04"
+      ],
+      "evidence": [
+        "internal/placement/placement.go",
+        "internal/placement/placement_test.go",
+        "internal/placement/placement_bench_test.go",
+        "internal/model/model.go",
+        "bench/raw/placement_bench_baseline_91fdb55.txt",
+        "bench/raw/placement_bench_interned.txt",
+        "bench/raw/placement_benchstat_baseline_vs_interned.txt",
+        "bench/ledger.jsonl"
+      ]
+    },
+    {
+      "id": "CB-P2-02",
+      "title": "Open-loop p99 placement latency harness (32 siblings x 100 hosts)",
+      "status": "done",
+      "gate": "G2",
+      "deps": [
+        "CB-P2-01"
+      ],
+      "evidence": [
+        "internal/placement/latency_test.go",
+        "bench/run_place_bench.sh",
+        "bench/raw/placement_latency.txt",
+        "bench/ledger.jsonl"
+      ]
+    },
+    {
+      "id": "CB-P2-03",
+      "title": "explain \u003csandbox\u003e decision trace",
+      "status": "done",
+      "gate": "G2",
+      "deps": [
+        "CB-P2-01"
+      ],
+      "evidence": [
+        "internal/placement/explain.go",
+        "internal/placement/explain_test.go",
+        "cmd/cambium-explain/main.go",
+        "cmd/cambium-explain/main_test.go",
+        "cmd/cambium-explain/testdata/explain-golden.txt",
+        "cmd/cambium-explain/testdata/explain-golden.json"
+      ]
+    },
+    {
+      "id": "CB-P2-04",
+      "title": "Admission queue with deadlines",
+      "status": "done",
+      "gate": "G2",
+      "deps": [
+        "CB-P2-01"
+      ],
+      "evidence": [
+        "internal/admission/admission.go",
+        "internal/admission/admission_test.go"
+      ]
+    },
+    {
       "id": "CB-P3-01",
       "title": "Real content-addressed layer store with sha256 reads, atomic writes, pins and quota",
       "status": "done",

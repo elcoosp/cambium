@@ -72,47 +72,56 @@ type Policy interface {
 	Place(view *Cluster, batch []Sandbox, out []Assignment) []Assignment
 }
 
-// internTable maps LayerID to dense uint32 indices for bitset operations.
-//
-//nolint:unused // wired into the interned bitset hot path in CB-P2-01
-type internTable struct {
-	// idx maps LayerID -> index; -1 if not yet interned.
-	idx map[LayerID]int
-	// interned[index] -> LayerID
+// InternTable maps LayerIDs to dense uint32 indices for bitset operations.
+// It retains its backing storage across Reset calls. It is not safe for
+// concurrent use.
+type InternTable struct {
+	// idx maps LayerID -> dense index.
+	idx map[LayerID]uint32
+	// layers[index] -> LayerID.
 	layers []LayerID
 }
 
-// newInternTable creates an empty intern table.
-//
-//nolint:unused // wired into the interned bitset hot path in CB-P2-01
-func newInternTable() *internTable {
-	return &internTable{
-		idx:    make(map[LayerID]int),
-		layers: []LayerID{},
-	}
+// NewInternTable creates an empty intern table.
+func NewInternTable() *InternTable {
+	return &InternTable{idx: make(map[LayerID]uint32)}
 }
 
-// intern interns a LayerID, returning its dense index. If already interned,
+// Intern interns a LayerID, returning its dense index. If already interned,
 // returns the existing index.
-//
-//nolint:unused // wired into the interned bitset hot path in CB-P2-01
-func (it *internTable) intern(id LayerID) int {
+func (it *InternTable) Intern(id LayerID) uint32 {
 	if i, ok := it.idx[id]; ok {
 		return i
 	}
-	it.idx[id] = len(it.layers)
+	i := uint32(len(it.layers)) //nolint:gosec // intern tables stay far below 2^32 entries
+	it.idx[id] = i
 	it.layers = append(it.layers, id)
-	return len(it.layers) - 1
+	return i
 }
 
-// lookup returns the LayerID for a given dense index.
-//
-//nolint:unused // wired into the interned bitset hot path in CB-P2-01
-func (it *internTable) lookup(i int) (LayerID, bool) {
-	if i < 0 || i >= len(it.layers) {
+// Index returns the dense index of an already interned LayerID.
+func (it *InternTable) Index(id LayerID) (uint32, bool) {
+	i, ok := it.idx[id]
+	return i, ok
+}
+
+// Lookup returns the LayerID for a given dense index.
+func (it *InternTable) Lookup(i uint32) (LayerID, bool) {
+	if uint64(i) >= uint64(len(it.layers)) {
 		return LayerID{}, false
 	}
 	return it.layers[i], true
+}
+
+// Len returns the number of interned layers.
+func (it *InternTable) Len() int {
+	return len(it.layers)
+}
+
+// Reset clears the table while retaining its backing storage.
+func (it *InternTable) Reset() {
+	clear(it.idx)
+	it.layers = it.layers[:0]
 }
 
 // RunningSandbox records a sandbox committed to a host.

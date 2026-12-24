@@ -24,3 +24,7 @@ Row-by-row evidence log. Generated summary: `docs/status.json` (`go run ./tools/
 | 2026-12-24 | CB-P3-03 | P3-03 | workspace forks: Linux overlayfs build-tagged with copy fallback; sentinel isolation test; Linux-only overlay test skipped on macOS |
 | 2026-12-24 | CB-P3-04 | P3-04 | cambiumd gRPC service: injected-clock leases, epoch fencing (ErrStaleEpoch), idempotent placement, restart rebuild from reports, mTLS + Linux SO_PEERCRED UDS; executor lease self-stop; Linux UDS tests build-tagged/skipped on macOS |
 | 2026-12-24 | CB-P3-05 | P3-05 | throttled peer transfer: token bucket with injected clock, mid-stream source-death fallback to another holder then origin (20 seeded cases) |
+| 2026-12-24 | CB-P2-01 | P2-01 | interned bitset + zero-alloc scratch; golden+rapid pass; AllocsPerRun 0; benchstat 26.72ms→1.45ms (18.5x, 32x100), 0 allocs |
+| 2026-12-24 | CB-P2-03 | P2-03 | Explain API + cambium-explain CLI (text/JSON, trace file or flags); golden explain outputs committed; ties and not-found tested |
+| 2026-12-24 | CB-P2-04 | P2-04 | bounded admission queue (EDF, overflow reject, expired reported); injected virtual clock; rapid I1 property over zero-fit hosts |
+| 2026-12-24 | CB-P2-02 | P2-02 | open-loop latency harness (fixed intended times, latency from intended); 32x100 pass: p50 146.9us p99 768.1us p999 3.87ms on a heavily shared host |

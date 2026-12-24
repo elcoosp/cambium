@@ -19,7 +19,7 @@ This repository is mid-hardening. The table below is the honest status of every 
 | Component | State | Notes |
 |---|---|---|
 | `internal/model` | Implemented, tested | Types, `Reason{TransferNs, ContentionNs, EvictionNs}`, real invariant checkers I1/I2/I3 (`ValidateInvariant1/2/3`). |
-| `internal/placement` | Implemented, tested | Cost-minimizing batch placement: real layer bytes, nanoseconds (`BytesToNs`), byte-capacity eviction pricing, demand/free admission, per-host in-flight dedup, deterministic ordering. Golden scenarios + rapid properties. |
+| `internal/placement` | Implemented, tested | Cost-minimizing batch placement: real layer bytes, nanoseconds (`BytesToNs`), byte-capacity eviction pricing, demand/free admission, per-host in-flight dedup, deterministic ordering, interned bitset hot path with reusable scratch. `Explain` returns the chosen host, cost breakdown and why each candidate host lost. Golden scenarios + rapid properties + zero-allocation gate. |
 | `internal/eviction` | Implemented, tested | Byte-capacity LRU with pinning, ancestor-aware LRU, overflow-safe value density `live_descendants × refetch_ns / bytes`. |
 | `internal/policy` | Implemented, tested | Pure, fit-aware baselines: least-loaded, random (seeded, pure), round-robin, locality. |
 | `internal/slowdown` | Implemented, tested | Per-stage factor table with deterministic `String()`. Defaults are placeholders, not measurements. |
@@ -27,6 +27,7 @@ This repository is mid-hardening. The table below is the honest status of every 
 | `internal/sim` | Implemented, tested | Heap-ordered (time, seq) discrete-event engine, virtual clock, injected seed, canonical NDJSON log with SHA-256 hash; 1 000 same-seed runs byte-identical. 2.97 M events/s on Apple M4 <!-- claim:sim-des-throughput -->. |
 | `internal/trace` | Implemented, tested | Version 1 JSON schema ([`spec/trace-v1.schema.json`](spec/trace-v1.schema.json)), strict parser, `FuzzParseTrace`, lineage generator (children inherit all parent layers + private SHA-256 deltas), golden traces. |
 | `internal/metrics` | Implemented, tested | Injected-clock event rate, sorted deterministic `Summary()`. |
+| `internal/admission` | Implemented, tested | Bounded admission queue with deadlines: earliest-deadline-first, rejects on overflow, expires against an injected virtual clock, no overcommit (rapid I1 property). |
 | `internal/layerstore`, `internal/executor`, `internal/controller` | Placeholder | Live-system implementations land in CB-P3-01..04. |
 | `internal/chaos`, `internal/workload` | Placeholder | Real implementations land in CB-P4-01 and CB-P5-01. |
 
@@ -58,11 +59,23 @@ order := eviction.ComputeEvictionOrder(layers)
 // Lowest value first: live_descendants * refetch_ns / bytes.
 ```
 
+Decision trace for one sandbox (chosen host, cost breakdown and why every candidate lost):
+
+```go
+decision, err := placer.Explain(view, batch, 4)
+fmt.Print(decision)
+```
+
+```bash
+go run ./cmd/cambium-explain -trace internal/trace/testdata/golden/trace-small.json -sandbox 4
+go run ./cmd/cambium-explain -seed 1 -fanout 2 -depth 2 -sandbox 4 -json
+```
+
 > The core packages live under `internal/` while the interfaces stabilize, so they are not importable from another module yet.
 
 ## Performance claims
 
-There are no published performance numbers. Every number that appears in this repository in the future must resolve to a row in [`bench/ledger.jsonl`](bench/) produced by a script in `bench/`; the ledger is empty today. In particular, no zero-allocation claim is made: allocation costs will be asserted with `testing.AllocsPerRun` only when the interned-bitset hot path lands (CB-P2-01).
+Every performance number in this repository resolves to a row in [`bench/ledger.jsonl`](bench/) with raw output under `bench/raw/`. The placement hot path is gated by `testing.AllocsPerRun` (zero allocations after warm-up) and benchmarked against the committed map-based baseline; see the ledger rows `place-32x100-baseline` and `place-32x100-interned`.
 
 ## Design and tracking
 

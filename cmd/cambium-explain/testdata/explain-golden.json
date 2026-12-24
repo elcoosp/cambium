@@ -1,0 +1,39 @@
+{
+  "sandbox": 4,
+  "chosen_host": 1,
+  "reason": {
+    "transfer_ns": 2749000,
+    "contention_ns": 500000,
+    "eviction_ns": 0,
+    "total_ns": 3249000
+  },
+  "candidates": [
+    {
+      "host_id": 1,
+      "fits": true,
+      "transfer_ns": 2749000,
+      "contention_ns": 500000,
+      "eviction_ns": 0,
+      "total_ns": 3249000,
+      "outcome": "chosen"
+    },
+    {
+      "host_id": 2,
+      "fits": true,
+      "transfer_ns": 10941000,
+      "contention_ns": 0,
+      "eviction_ns": 0,
+      "total_ns": 10941000,
+      "outcome": "higher-cost"
+    },
+    {
+      "host_id": 3,
+      "fits": true,
+      "transfer_ns": 10941000,
+      "contention_ns": 0,
+      "eviction_ns": 0,
+      "total_ns": 10941000,
+      "outcome": "higher-cost"
+    }
+  ]
+}

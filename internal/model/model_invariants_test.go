@@ -61,25 +61,35 @@ func TestInvariant3SingleResultCurrentEpoch(t *testing.T) {
 }
 
 func TestInternTable(t *testing.T) {
-	it := newInternTable()
+	it := NewInternTable()
 	a, b := testLID(1), testLID(2)
-	if got := it.intern(a); got != 0 {
+	if got := it.Intern(a); got != 0 {
 		t.Fatalf("intern(a) = %d, want 0", got)
 	}
-	if got := it.intern(b); got != 1 {
+	if got := it.Intern(b); got != 1 {
 		t.Fatalf("intern(b) = %d, want 1", got)
 	}
-	if got := it.intern(a); got != 0 {
+	if got := it.Intern(a); got != 0 {
 		t.Fatalf("intern(a) again = %d, want 0", got)
 	}
-	if id, ok := it.lookup(1); !ok || id != b {
+	if id, ok := it.Lookup(1); !ok || id != b {
 		t.Fatalf("lookup(1) = %x, %v, want b", id, ok)
 	}
-	if _, ok := it.lookup(2); ok {
+	if _, ok := it.Index(b); !ok {
+		t.Fatal("index(b) should succeed")
+	}
+	if _, ok := it.Lookup(2); ok {
 		t.Fatal("lookup out of range should fail")
 	}
-	if _, ok := it.lookup(-1); ok {
-		t.Fatal("lookup negative should fail")
+	if _, ok := it.Lookup(^uint32(0)); ok {
+		t.Fatal("lookup max uint32 should fail")
+	}
+	it.Reset()
+	if it.Len() != 0 {
+		t.Fatalf("len after reset = %d, want 0", it.Len())
+	}
+	if got := it.Intern(b); got != 0 {
+		t.Fatalf("intern(b) after reset = %d, want 0", got)
 	}
 }
 

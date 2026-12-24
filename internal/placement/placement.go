@@ -15,9 +15,17 @@ import (
 //	TransferNs   = missing unique layer bytes * 1e9 / link bytes per second
 //	ContentionNs = slowdown factor (ns per co-resident sandbox) * co-resident sandboxes
 //	EvictionNs   = bytes that must be evicted to fit the new layers * 1e9 / link
+//
+// Place reuses interned-layer bitsets and scratch buffers stored on the Placer.
+// A Placer is therefore not safe for concurrent calls to Place; create one
+// Placer per goroutine or guard calls with a mutex.
 type Placer struct {
 	linkBytes int64
 	slowdown  map[string]int64
+
+	intern     *model.InternTable
+	layerBytes []int64
+	scratch    scratch
 }
 
 // Workload stage names used for slowdown lookups.
@@ -50,14 +58,65 @@ func BytesToNs(bytes, linkBytesPerSec int64) int64 {
 	return int64(q)
 }
 
+// hostState is the mutable per-host state for one Place call.
 type hostState struct {
 	free      model.Resources
 	running   int
-	cached    map[model.LayerID]struct{}
-	inflight  map[model.LayerID]struct{}
 	cachedB   int64
 	inflightB int64
 	cacheCap  int64
+}
+
+// scratch holds the reusable buffers owned by a Placer.
+type scratch struct {
+	states       []hostState
+	cachedBits   []uint64
+	inflightBits []uint64
+	batchBits    []uint64
+	work         []uint64
+	bestPending  []uint64
+	order        []int
+	orderBytes   []int64
+	sorter       sandboxSorter
+}
+
+// sandboxSorter orders batch indices by unique layer bytes descending, then
+// sandbox ID ascending. It implements sort.Interface on a preallocated value so
+// Place does not allocate a closure.
+type sandboxSorter struct {
+	order []int
+	bytes []int64
+	batch []model.Sandbox
+}
+
+func (s *sandboxSorter) Len() int { return len(s.order) }
+
+func (s *sandboxSorter) Less(i, j int) bool {
+	a, b := s.order[i], s.order[j]
+	if s.bytes[a] != s.bytes[b] {
+		return s.bytes[a] > s.bytes[b]
+	}
+	return s.batch[a].ID < s.batch[b].ID
+}
+
+func (s *sandboxSorter) Swap(i, j int) { s.order[i], s.order[j] = s.order[j], s.order[i] }
+
+func ensure[T any](s []T, n int) []T {
+	if cap(s) < n {
+		return make([]T, n)
+	}
+	return s[:n]
+}
+
+// internLayer interns id and records its byte size the first time it is seen.
+// It returns the dense index.
+func (p *Placer) internLayer(it *model.InternTable, layers map[model.LayerID]model.Layer, id model.LayerID) uint32 {
+	before := it.Len()
+	i := it.Intern(id)
+	if it.Len() != before {
+		p.layerBytes = append(p.layerBytes, layers[id].Bytes)
+	}
+	return i
 }
 
 // Place assigns sandboxes to hosts based on cost minimization.
@@ -67,6 +126,10 @@ type hostState struct {
 // ties are broken by host ID ascending. Sandboxes that no host can admit get
 // model.UnassignedHost.
 func (p *Placer) Place(view *model.Cluster, batch []model.Sandbox, out []model.Assignment) []model.Assignment {
+	return p.place(view, batch, out, nil)
+}
+
+func (p *Placer) place(view *model.Cluster, batch []model.Sandbox, out []model.Assignment, capture *explainCapture) []model.Assignment {
 	if len(batch) == 0 || len(view.Hosts) == 0 {
 		return out
 	}
@@ -77,75 +140,148 @@ func (p *Placer) Place(view *model.Cluster, batch []model.Sandbox, out []model.A
 	if link <= 0 {
 		link = 1
 	}
-	slowdown := int64(0)
+	var slowdown int64
 	if p.slowdown != nil {
 		if f := p.slowdown[StageCompile]; f > 0 {
 			slowdown = f
 		}
 	}
 
-	states := make([]hostState, len(view.Hosts))
-	for i := range view.Hosts {
-		h := &view.Hosts[i]
-		st := &states[i]
-		st.free = h.Free
-		st.running = h.Running
-		st.cached = h.Cached
-		st.inflight = make(map[model.LayerID]struct{})
-		st.cachedB = cachedBytes(h.Cached, view.Layers)
-		st.cacheCap = math.MaxInt64
+	if p.intern == nil {
+		p.intern = model.NewInternTable()
+	}
+	intern := p.intern
+	intern.Reset()
+	p.layerBytes = p.layerBytes[:0]
+
+	hosts := view.Hosts
+	for hi := range hosts {
+		for id := range hosts[hi].Cached {
+			p.internLayer(intern, view.Layers, id)
+		}
+	}
+	for bi := range batch {
+		for _, id := range batch[bi].Layers {
+			p.internLayer(intern, view.Layers, id)
+		}
+	}
+	words := (intern.Len() + 63) / 64
+
+	sc := &p.scratch
+	cachedBits := ensure(sc.cachedBits, len(hosts)*words)
+	sc.cachedBits = cachedBits
+	inflightBits := ensure(sc.inflightBits, len(hosts)*words)
+	sc.inflightBits = inflightBits
+	for i := range cachedBits {
+		cachedBits[i] = 0
+	}
+	for i := range inflightBits {
+		inflightBits[i] = 0
+	}
+
+	states := ensure(sc.states, len(hosts))
+	sc.states = states
+	for hi := range hosts {
+		h := &hosts[hi]
+		st := &states[hi]
+		*st = hostState{free: h.Free, running: h.Running, cacheCap: math.MaxInt64}
 		if h.CacheBytes <= math.MaxInt64 {
-			st.cacheCap = int64(h.CacheBytes) //nolint:gosec // bounded by the check above
+			st.cacheCap = int64(h.CacheBytes)
+		}
+		base := hi * words
+		for id := range h.Cached {
+			idx, _ := intern.Index(id)
+			cachedBits[base+int(idx>>6)] |= uint64(1) << (idx & 63)
+			st.cachedB += p.layerBytes[idx]
 		}
 	}
 
-	order := make([]int, len(batch))
-	for i := range order {
-		order[i] = i
-	}
-	sort.SliceStable(order, func(a, b int) bool {
-		sa, sb := batch[order[a]], batch[order[b]]
-		ba, bb := sandboxBytes(sa, view.Layers), sandboxBytes(sb, view.Layers)
-		if ba != bb {
-			return ba > bb
+	batchBits := ensure(sc.batchBits, len(batch)*words)
+	sc.batchBits = batchBits
+	orderBytes := ensure(sc.orderBytes, len(batch))
+	sc.orderBytes = orderBytes
+	order := ensure(sc.order, len(batch))
+	sc.order = order
+	for bi := range batch {
+		base := bi * words
+		for w := 0; w < words; w++ {
+			batchBits[base+w] = 0
 		}
-		return sa.ID < sb.ID
-	})
+		var total int64
+		for _, id := range batch[bi].Layers {
+			idx, _ := intern.Index(id)
+			w := base + int(idx>>6)
+			mask := uint64(1) << (idx & 63)
+			if batchBits[w]&mask == 0 {
+				batchBits[w] |= mask
+				total += p.layerBytes[idx]
+			}
+		}
+		orderBytes[bi] = total
+		order[bi] = bi
+	}
+	sc.sorter = sandboxSorter{order: order, bytes: orderBytes, batch: batch}
+	sort.Sort(&sc.sorter)
+
+	work := ensure(sc.work, words)
+	sc.work = work
+	bestPending := ensure(sc.bestPending, words)
+	sc.bestPending = bestPending
 
 	for _, idx := range order {
 		sb := batch[idx]
+		sbBits := batchBits[idx*words : idx*words+words]
 		best := -1
 		bestHostID := uint32(math.MaxUint32)
+		bestTotal := int64(math.MaxInt64)
 		var bestReason model.Reason
-		var bestPending []model.LayerID
+		var bestPendingBytes int64
+		recording := capture != nil && sb.ID == capture.sandboxID
 
-		for hi := range view.Hosts {
-			host := &view.Hosts[hi]
+		for hi := range hosts {
+			host := &hosts[hi]
 			st := &states[hi]
 			if !fits(st.free, sb.Demand) {
+				if recording {
+					capture.addNotFit(host.ID)
+				}
 				continue
 			}
-
-			missing := p.missingLayers(sb.Layers, st.cached, st.inflight, view.Layers)
-			transfer := BytesToNs(missing.bytes-missing.inflightBytes, link)
-
-			evictBytes := st.evictionBytes(missing.bytes - missing.inflightBytes)
-			eviction := BytesToNs(evictBytes, link)
-
+			cb := cachedBits[hi*words : hi*words+words]
+			ib := inflightBits[hi*words : hi*words+words]
+			for w := 0; w < words; w++ {
+				work[w] = sbBits[w] &^ cb[w] &^ ib[w]
+			}
+			pendingBytes := sumBits(work, p.layerBytes)
+			transfer := BytesToNs(pendingBytes, link)
+			eviction := BytesToNs(st.evictionBytes(pendingBytes), link)
 			contention := slowdown * int64(st.running)
-
 			reason := model.Reason{
 				TransferNs:   transfer,
 				ContentionNs: contention,
 				EvictionNs:   eviction,
 			}
-			if best < 0 || reason.Total() < bestReason.Total() ||
-				(reason.Total() == bestReason.Total() && host.ID < bestHostID) {
+			total := reason.Total()
+			if recording {
+				capture.addEvaluated(host.ID, reason, total)
+			}
+			if best < 0 || total < bestTotal || (total == bestTotal && host.ID < bestHostID) {
+				copy(bestPending, work)
+				bestPendingBytes = pendingBytes
 				best = hi
 				bestHostID = host.ID
+				bestTotal = total
 				bestReason = reason
-				bestPending = missing.layers
 			}
+		}
+		if recording {
+			chosenHost := model.UnassignedHost
+			var chosenReason model.Reason
+			if best >= 0 {
+				chosenHost = hosts[best].ID
+				chosenReason = bestReason
+			}
+			capture.finish(chosenHost, chosenReason)
 		}
 
 		if best < 0 {
@@ -157,25 +293,36 @@ func (p *Placer) Place(view *model.Cluster, batch []model.Sandbox, out []model.A
 		st.free.MilliCPU -= sb.Demand.MilliCPU
 		st.free.MemBytes -= sb.Demand.MemBytes
 		st.running++
-		for _, lid := range bestPending {
-			if _, ok := st.cached[lid]; ok {
-				continue
-			}
-			if _, ok := st.inflight[lid]; ok {
-				continue
-			}
-			st.inflight[lid] = struct{}{}
-			st.inflightB += view.Layers[lid].Bytes
+		base := best * words
+		for w := 0; w < words; w++ {
+			inflightBits[base+w] |= bestPending[w]
 		}
+		st.inflightB += bestPendingBytes
 		st.rebalance()
 
 		out[idx] = model.Assignment{
 			Sandbox: sb.ID,
-			Host:    view.Hosts[best].ID,
+			Host:    hosts[best].ID,
 			Reason:  bestReason,
 		}
 	}
 	return out
+}
+
+// sumBits returns the sum of sizes for every set bit in words. Order is fixed
+// (low index to high), but int64 addition is commutative so the result never
+// depends on intern index assignment.
+func sumBits(words []uint64, sizes []int64) int64 {
+	var total int64
+	for wi, w := range words {
+		base := wi * 64
+		for w != 0 {
+			tz := bits.TrailingZeros64(w)
+			total += sizes[base+tz]
+			w &= w - 1
+		}
+	}
+	return total
 }
 
 // rebalance keeps cached + in-flight bytes within the host cache capacity by
@@ -215,55 +362,4 @@ func fits(free, demand model.Resources) bool {
 		return false
 	}
 	return free.MilliCPU >= demand.MilliCPU && free.MemBytes >= demand.MemBytes
-}
-
-type missingInfo struct {
-	layers        []model.LayerID
-	bytes         int64
-	inflightBytes int64
-}
-
-func (p *Placer) missingLayers(layers []model.LayerID, cached, inflight map[model.LayerID]struct{}, all map[model.LayerID]model.Layer) missingInfo {
-	info := missingInfo{}
-	_ = p
-	seen := make(map[model.LayerID]struct{}, len(layers))
-	for _, lid := range layers {
-		if _, dup := seen[lid]; dup {
-			continue
-		}
-		seen[lid] = struct{}{}
-		if _, ok := cached[lid]; ok {
-			continue
-		}
-		sz := all[lid].Bytes
-		if _, ok := inflight[lid]; ok {
-			info.bytes += sz
-			info.inflightBytes += sz
-			continue
-		}
-		info.layers = append(info.layers, lid)
-		info.bytes += sz
-	}
-	return info
-}
-
-func sandboxBytes(sb model.Sandbox, layers map[model.LayerID]model.Layer) int64 {
-	var total int64
-	seen := make(map[model.LayerID]struct{}, len(sb.Layers))
-	for _, lid := range sb.Layers {
-		if _, dup := seen[lid]; dup {
-			continue
-		}
-		seen[lid] = struct{}{}
-		total += layers[lid].Bytes
-	}
-	return total
-}
-
-func cachedBytes(cached map[model.LayerID]struct{}, layers map[model.LayerID]model.Layer) int64 {
-	var total int64
-	for lid := range cached {
-		total += layers[lid].Bytes
-	}
-	return total
 }
