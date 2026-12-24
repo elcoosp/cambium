@@ -18,3 +18,4 @@ Row-by-row evidence log. Generated summary: `docs/status.json` (`go run ./tools/
 | 2026-12-24 | CB-P6-02 | P6-02 | losing-region table regenerated from sweep; FAILURE_TRADEOFFS links it and states 0 losing configs measured |
 | 2026-12-24 | CB-P4-01 | P4-01 | real git fixture: 32 branches pass and journal as NDJSON; ctx cancellation stops processes |
 | 2026-12-24 | CB-P4-02 | P4-02 | full calibration on M4: compile 2.88x, git 2.09x, test 2.31x; table+raw+3 ledger rows; smoke mode in CI |
+| 2026-12-24 | CB-P4-03 | P4-03 | sim-to-real report generated with error bars (N=4 -66.0%, N=8 +40.3%, N=16 +47.8%); method + divergence documented |

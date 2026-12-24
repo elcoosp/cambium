@@ -1,4 +1,4 @@
-.PHONY: all check fmt fmt-fix vet lint test vuln build eval calibrate calibrate-smoke clean
+.PHONY: all check fmt fmt-fix vet lint test vuln build eval calibrate calibrate-smoke simtoreal clean
 
 all: check
 
@@ -32,6 +32,9 @@ calibrate:
 
 calibrate-smoke:
 	@tmp=$$(mktemp -d); go run ./tools/calibrate -mode smoke -out $$tmp/slowdown.json -raw $$tmp/slowdown.txt; rm -rf $$tmp
+
+simtoreal:
+	go run ./tools/simtoreal
 
 check: fmt vet lint test vuln claims
 

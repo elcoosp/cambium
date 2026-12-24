@@ -188,6 +188,24 @@
       ]
     },
     {
+      "id": "CB-P4-03",
+      "title": "Sim-to-real error report with method, measured error bars and regeneration script",
+      "status": "done",
+      "gate": "G4",
+      "deps": [
+        "CB-P4-01",
+        "CB-P4-02"
+      ],
+      "evidence": [
+        "internal/simtoreal/report.go",
+        "internal/simtoreal/report_test.go",
+        "tools/simtoreal/main.go",
+        "docs/sim-to-real.md",
+        "bench/raw/sim-to-real_b6839e1.txt",
+        "Makefile"
+      ]
+    },
+    {
       "id": "CB-P6-01",
       "title": "Ledger-backed claims validator",
       "status": "done",
