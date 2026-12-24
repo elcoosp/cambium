@@ -14,7 +14,7 @@
 
 ## What is real today
 
-This repository is mid-hardening. The table below is the honest status of every component; row-by-row evidence lives in [`docs/STATUS.md`](docs/STATUS.md) and [`docs/status.json`](docs/status.json).
+Roadmap rows CB-P0-01 through CB-P6-03 are implemented; row-by-row evidence lives in [`docs/STATUS.md`](docs/STATUS.md) and [`docs/status.json`](docs/status.json). Linux-only paths (cgroup v2, overlayfs, UDS peer credentials) are build-tagged and cross-compiled on macOS; their tests run on Linux CI.
 
 | Component | State | Notes |
 |---|---|---|
@@ -28,9 +28,16 @@ This repository is mid-hardening. The table below is the honest status of every 
 | `internal/trace` | Implemented, tested | Version 1 JSON schema ([`spec/trace-v1.schema.json`](spec/trace-v1.schema.json)), strict parser, `FuzzParseTrace`, lineage generator (children inherit all parent layers + private SHA-256 deltas), golden traces. |
 | `internal/metrics` | Implemented, tested | Injected-clock event rate, sorted deterministic `Summary()`. |
 | `internal/admission` | Implemented, tested | Bounded admission queue with deadlines: earliest-deadline-first, rejects on overflow, expires against an injected virtual clock, no overcommit (rapid I1 property). |
-| `internal/layerstore`, `internal/executor`, `internal/controller` | Placeholder | Live-system implementations land in CB-P3-01..04. |
+| `internal/layerstore` | Implemented, tested | Content-addressed store: SHA-256-verified reads, atomic temp+fsync+rename writes, hex digest paths, pin refcounts, quota, sorted List/Remove; crash-restart test. |
+| `internal/executor` | Implemented, tested | Direct argv runner, env whitelist, per-sandbox cache dir, process-group kill on cancel, cgroup v2 limits on Linux. |
+| `internal/controller` | Implemented, tested | cambiumd gRPC service: injected-clock leases, epoch fencing, idempotent placement, restart rebuild from reports, mTLS and Linux UDS peer-cred transport. |
+| `internal/workspace` | Implemented, tested | Linux overlayfs fork isolation with a documented copy fallback. |
+| `internal/transfer` | Implemented, tested | Token-bucket throttled peer transfer; source-death fallback to another holder then origin. |
+| `internal/calibrate`, `internal/simtoreal` | Implemented, measured | Real compile/test/git slowdown calibration (`bench/slowdown.json`) and sim-to-real error report ([`docs/sim-to-real.md`](docs/sim-to-real.md)). |
 | `internal/chaos` | Implemented, tested | Seeded real-failure harness: SIGKILL/SIGSTOP on executor process groups, TCP proxy partition with origin fallback, layerstore quota exhaustion; 500 seeded runs check I1-I3. |
 | `internal/workload` | Implemented, tested | Real git fork/workload driver with NDJSON journal. |
+
+Security checklist: [`docs/SECURITY.md`](docs/SECURITY.md). Demo: `make demo` ([`docs/DEMO.md`](docs/DEMO.md)). Claims validator: `go run ./tools/claims`.
 
 ## Build and test
 
