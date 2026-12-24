@@ -26,6 +26,20 @@
         ".golangci.yml",
         "Makefile"
       ]
+    },
+    {
+      "id": "CB-P0-03",
+      "title": "Truthful placement cost model (real bytes, ns, eviction, fit, in-flight, deterministic order)",
+      "status": "done",
+      "gate": "G0",
+      "deps": [
+        "CB-P0-01"
+      ],
+      "evidence": [
+        "internal/placement/placement.go",
+        "internal/placement/placement_test.go",
+        "internal/model/model.go"
+      ]
     }
   ]
 }

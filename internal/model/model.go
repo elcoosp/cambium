@@ -28,11 +28,12 @@ type Sandbox struct {
 
 // Host represents a compute host with resources and link bandwidth.
 type Host struct {
-	ID        uint32
-	Free      Resources
-	Running   int
-	Cached    map[LayerID]struct{}
-	LinkBytes int64 // bytes per second
+	ID         uint32
+	Free       Resources
+	Running    int
+	Cached     map[LayerID]struct{}
+	LinkBytes  int64  // bytes per second
+	CacheBytes uint64 // layer cache capacity in bytes
 }
 
 // Cluster is the collection of hosts and their layers.
@@ -47,6 +48,14 @@ type Reason struct {
 	ContentionNs int64
 	EvictionNs   int64
 }
+
+// Total returns the total cost of the decision in nanoseconds.
+func (r Reason) Total() int64 {
+	return r.TransferNs + r.ContentionNs + r.EvictionNs
+}
+
+// UnassignedHost is the Host value of an Assignment that could not be admitted.
+const UnassignedHost uint32 = ^uint32(0)
 
 // Assignment assigns a sandbox to a host.
 type Assignment struct {

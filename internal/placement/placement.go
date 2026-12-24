@@ -2,12 +2,19 @@
 package placement
 
 import (
+	"math"
+	"math/bits"
 	"sort"
 
 	"github.com/elcoosp/cambium/internal/model"
 )
 
 // Placer is a cost-minimizing placement policy.
+// All costs are in nanoseconds:
+//
+//	TransferNs   = missing unique layer bytes * 1e9 / link bytes per second
+//	ContentionNs = slowdown factor (ns per co-resident sandbox) * co-resident sandboxes
+//	EvictionNs   = bytes that must be evicted to fit the new layers * 1e9 / link
 type Placer struct {
 	linkBytes int64
 	slowdown  map[string]int64
@@ -25,122 +32,238 @@ func NewPlacer(linkBytes int64, slowdown map[string]int64) *Placer {
 	return &Placer{linkBytes: linkBytes, slowdown: slowdown}
 }
 
+// BytesToNs converts a byte count to transfer time in nanoseconds at the given
+// link speed. It saturates at math.MaxInt64 instead of overflowing and returns 0
+// for non-positive inputs.
+func BytesToNs(bytes, linkBytesPerSec int64) int64 {
+	if bytes <= 0 || linkBytesPerSec <= 0 {
+		return 0
+	}
+	hi, lo := bits.Mul64(uint64(bytes), 1_000_000_000)
+	if hi >= uint64(linkBytesPerSec) {
+		return math.MaxInt64
+	}
+	q, _ := bits.Div64(hi, lo, uint64(linkBytesPerSec))
+	if q > math.MaxInt64 {
+		return math.MaxInt64
+	}
+	return int64(q)
+}
+
+type hostState struct {
+	free      model.Resources
+	running   int
+	cached    map[model.LayerID]struct{}
+	inflight  map[model.LayerID]struct{}
+	cachedB   int64
+	inflightB int64
+	cacheCap  int64
+}
+
 // Place assigns sandboxes to hosts based on cost minimization.
-// Cost = transfer + contention + eviction
-// Sandboxes are processed largest-first by layer count, ties broken by ID.
+// Cost = transfer + contention + eviction, all in nanoseconds.
+// Place is pure: it never mutates view. Sandboxes are processed in descending
+// order of total unique layer bytes, ties broken by sandbox ID ascending; host
+// ties are broken by host ID ascending. Sandboxes that no host can admit get
+// model.UnassignedHost.
 func (p *Placer) Place(view *model.Cluster, batch []model.Sandbox, out []model.Assignment) []model.Assignment {
 	if len(batch) == 0 || len(view.Hosts) == 0 {
 		return out
 	}
-
-	// Sort sandboxes by number of layers (largest first), ties by ID descending
-	sandboxIndices := make([]int, len(batch))
-	for i := range sandboxIndices {
-		sandboxIndices[i] = i
+	if len(out) < len(batch) {
+		out = make([]model.Assignment, len(batch))
 	}
-	sort.Slice(sandboxIndices, func(i, j int) bool {
-		si, sj := batch[sandboxIndices[i]], batch[sandboxIndices[j]]
-		if len(si.Layers) != len(sj.Layers) {
-			return len(si.Layers) > len(sj.Layers)
+	link := p.linkBytes
+	if link <= 0 {
+		link = 1
+	}
+	slowdown := int64(0)
+	if p.slowdown != nil {
+		if f := p.slowdown[StageCompile]; f > 0 {
+			slowdown = f
 		}
-		return si.ID > sj.ID
+	}
+
+	states := make([]hostState, len(view.Hosts))
+	for i := range view.Hosts {
+		h := &view.Hosts[i]
+		st := &states[i]
+		st.free = h.Free
+		st.running = h.Running
+		st.cached = h.Cached
+		st.inflight = make(map[model.LayerID]struct{})
+		st.cachedB = cachedBytes(h.Cached, view.Layers)
+		st.cacheCap = math.MaxInt64
+		if h.CacheBytes <= math.MaxInt64 {
+			st.cacheCap = int64(h.CacheBytes) //nolint:gosec // bounded by the check above
+		}
+	}
+
+	order := make([]int, len(batch))
+	for i := range order {
+		order[i] = i
+	}
+	sort.SliceStable(order, func(a, b int) bool {
+		sa, sb := batch[order[a]], batch[order[b]]
+		ba, bb := sandboxBytes(sa, view.Layers), sandboxBytes(sb, view.Layers)
+		if ba != bb {
+			return ba > bb
+		}
+		return sa.ID < sb.ID
 	})
 
-	// Track "in-flight" layers per host (layers assigned but not yet available)
-	hostLayerCount := make(map[uint32]int)
-
-	for _, idx := range sandboxIndices {
+	for _, idx := range order {
 		sb := batch[idx]
-		if idx >= len(out) {
-			break
-		}
+		best := -1
+		bestHostID := uint32(math.MaxUint32)
+		var bestReason model.Reason
+		var bestPending []model.LayerID
 
-		bestH := -1
-		bestCost := int64(^uint64(0) >> 1) // very large int64 sentinel
-		var bestTransfer, bestContention int64
-
-		for hIdx, host := range view.Hosts {
-			// Transfer: bytes missing on host / link speed
-			missing := p.missingBytes(sb.Layers, host.Cached)
-			// Avoid division by zero: default link speed to 1
-			linkSpeed := p.linkBytes
-			if linkSpeed == 0 {
-				linkSpeed = 1
+		for hi := range view.Hosts {
+			host := &view.Hosts[hi]
+			st := &states[hi]
+			if !fits(st.free, sb.Demand) {
+				continue
 			}
-			transfer := int64(float64(missing) / float64(linkSpeed))
 
-			// Contention: slowdown * (running + already assigned + 1)
-			// Contention: slowdown * (running + already assigned + 1)
-			// Default to 1 if stage not in slowdown map to avoid zero contention
-			slowdownFactor := p.slowdown[StageCompile]
-			if slowdownFactor == 0 {
-				slowdownFactor = 1 // default fallback
+			missing := p.missingLayers(sb.Layers, st.cached, st.inflight, view.Layers)
+			transfer := BytesToNs(missing.bytes-missing.inflightBytes, link)
+
+			evictBytes := st.evictionBytes(missing.bytes - missing.inflightBytes)
+			eviction := BytesToNs(evictBytes, link)
+
+			contention := slowdown * int64(st.running)
+
+			reason := model.Reason{
+				TransferNs:   transfer,
+				ContentionNs: contention,
+				EvictionNs:   eviction,
 			}
-			contention := slowdownFactor * int64(host.Running+hostLayerCount[host.ID]+1)
-
-			// Eviction: refetch cost of layers that must be evicted
-			eviction := p.evictionCost(sb.Layers, host.Cached)
-
-			cost := transfer + contention + eviction
-
-			if cost < bestCost {
-				bestCost = cost
-				bestH = hIdx
-				bestTransfer = transfer
-				bestContention = contention
+			if best < 0 || reason.Total() < bestReason.Total() ||
+				(reason.Total() == bestReason.Total() && host.ID < bestHostID) {
+				best = hi
+				bestHostID = host.ID
+				bestReason = reason
+				bestPending = missing.layers
 			}
 		}
 
-		if bestH >= 0 {
-			host := &view.Hosts[bestH]
-			// Mark layers as "in flight" on this host
-			hostLayerCount[host.ID] += len(sb.Layers)
+		if best < 0 {
+			out[idx] = model.Assignment{Sandbox: sb.ID, Host: model.UnassignedHost}
+			continue
+		}
 
-			out[idx] = model.Assignment{
-				Sandbox: sb.ID,
-				Host:    host.ID,
-				Reason: model.Reason{
-					TransferNs:   bestTransfer,
-					ContentionNs: bestContention,
-					EvictionNs:   p.evictionCost(sb.Layers, host.Cached),
-				},
+		st := &states[best]
+		st.free.MilliCPU -= sb.Demand.MilliCPU
+		st.free.MemBytes -= sb.Demand.MemBytes
+		st.running++
+		for _, lid := range bestPending {
+			if _, ok := st.cached[lid]; ok {
+				continue
 			}
+			if _, ok := st.inflight[lid]; ok {
+				continue
+			}
+			st.inflight[lid] = struct{}{}
+			st.inflightB += view.Layers[lid].Bytes
+		}
+		st.rebalance()
+
+		out[idx] = model.Assignment{
+			Sandbox: sb.ID,
+			Host:    view.Hosts[best].ID,
+			Reason:  bestReason,
 		}
 	}
-
 	return out
 }
 
-// missingBytes returns the number of bytes missing from host cache for the given sandbox layers.
-func (p *Placer) missingBytes(sandboxLayers []model.LayerID, hostCached map[model.LayerID]struct{}) int64 {
-	var total int64
-	cached := make(map[model.LayerID]struct{}, len(hostCached))
-	for lid := range hostCached {
-		cached[lid] = struct{}{}
+// rebalance keeps cached + in-flight bytes within the host cache capacity by
+// evicting the oldest cached bytes first.
+func (st *hostState) rebalance() {
+	if st.cacheCap <= 0 {
+		return
 	}
-	for _, lid := range sandboxLayers {
-		if _, ok := cached[lid]; !ok {
-			total += 32 // each LayerID is 32 bytes (SHA-256)
+	over := st.cachedB + st.inflightB - st.cacheCap
+	if over > 0 {
+		if over > st.cachedB {
+			over = st.cachedB
 		}
+		st.cachedB -= over
+	}
+}
+
+func (st *hostState) evictionBytes(newCachedBytes int64) int64 {
+	if st.cacheCap <= 0 {
+		return 0
+	}
+	if newCachedBytes < 0 {
+		newCachedBytes = 0
+	}
+	need := st.cachedB + newCachedBytes - st.cacheCap
+	if need <= 0 {
+		return 0
+	}
+	if need > st.cachedB {
+		return st.cachedB
+	}
+	return need
+}
+
+func fits(free, demand model.Resources) bool {
+	if free.MilliCPU < 0 || free.MemBytes < 0 {
+		return false
+	}
+	return free.MilliCPU >= demand.MilliCPU && free.MemBytes >= demand.MemBytes
+}
+
+type missingInfo struct {
+	layers        []model.LayerID
+	bytes         int64
+	inflightBytes int64
+}
+
+func (p *Placer) missingLayers(layers []model.LayerID, cached, inflight map[model.LayerID]struct{}, all map[model.LayerID]model.Layer) missingInfo {
+	info := missingInfo{}
+	_ = p
+	seen := make(map[model.LayerID]struct{}, len(layers))
+	for _, lid := range layers {
+		if _, dup := seen[lid]; dup {
+			continue
+		}
+		seen[lid] = struct{}{}
+		if _, ok := cached[lid]; ok {
+			continue
+		}
+		sz := all[lid].Bytes
+		if _, ok := inflight[lid]; ok {
+			info.bytes += sz
+			info.inflightBytes += sz
+			continue
+		}
+		info.layers = append(info.layers, lid)
+		info.bytes += sz
+	}
+	return info
+}
+
+func sandboxBytes(sb model.Sandbox, layers map[model.LayerID]model.Layer) int64 {
+	var total int64
+	seen := make(map[model.LayerID]struct{}, len(sb.Layers))
+	for _, lid := range sb.Layers {
+		if _, dup := seen[lid]; dup {
+			continue
+		}
+		seen[lid] = struct{}{}
+		total += layers[lid].Bytes
 	}
 	return total
 }
 
-// evictionCost returns the eviction cost for layers that must be evicted from host cache.
-func (p *Placer) evictionCost(sandboxLayers []model.LayerID, hostCached map[model.LayerID]struct{}) int64 {
+func cachedBytes(cached map[model.LayerID]struct{}, layers map[model.LayerID]model.Layer) int64 {
 	var total int64
-	cached := make(map[model.LayerID]struct{}, len(hostCached))
-	for lid := range hostCached {
-		cached[lid] = struct{}{}
-	}
-	for _, sl := range sandboxLayers {
-		if _, ok := cached[sl]; ok {
-			linkSpeed := p.linkBytes
-			if linkSpeed == 0 {
-				linkSpeed = 1
-			}
-			total += 32 / linkSpeed
-		}
+	for lid := range cached {
+		total += layers[lid].Bytes
 	}
 	return total
 }
