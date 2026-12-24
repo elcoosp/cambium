@@ -20,7 +20,7 @@ func LimitsSupported() bool { return true }
 // has finished.
 func applyLimits(cfg Config, pid int) (func(), error) {
 	if cfg.CgroupCPULimitMilliCPU <= 0 && cfg.CgroupMemLimitBytes <= 0 {
-		return nil, nil
+		return func() {}, nil
 	}
 	root := cfg.CgroupRoot
 	if root == "" {
@@ -83,7 +83,7 @@ func removeCgroupDir(dir string) {
 }
 
 func ensureControllers(root string) error {
-	controllers, err := os.ReadFile(filepath.Join(root, "cgroup.controllers"))
+	controllers, err := os.ReadFile(filepath.Join(root, "cgroup.controllers")) //nolint:gosec // path is below the configured cgroup root
 	if err != nil {
 		if os.IsNotExist(err) {
 			// Not a cgroup v2 mount (for example a test root); still write the
@@ -94,7 +94,7 @@ func ensureControllers(root string) error {
 	}
 	available := strings.Fields(string(controllers))
 	controlPath := filepath.Join(root, "cgroup.subtree_control")
-	current, err := os.ReadFile(controlPath)
+	current, err := os.ReadFile(controlPath) //nolint:gosec // path is below the configured cgroup root
 	if err != nil {
 		if !os.IsNotExist(err) {
 			return fmt.Errorf("read cgroup.subtree_control: %w", err)

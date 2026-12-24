@@ -16,7 +16,7 @@ import (
 func maybeKernelPartition(ctx context.Context) (func(), error) {
 	iface := os.Getenv("CAMBIUM_CHAOS_TC_IFACE")
 	if iface == "" {
-		return nil, nil
+		return func() {}, nil
 	}
 	apply := exec.CommandContext(ctx, "tc", "qdisc", "replace", "dev", iface, "root", "netem", "loss", "100%") //nolint:gosec // opt-in interface name from the operator's environment
 	if out, err := apply.CombinedOutput(); err != nil {
