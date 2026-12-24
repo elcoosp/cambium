@@ -168,6 +168,24 @@
       ]
     },
     {
+      "id": "CB-P3-02",
+      "title": "Executor command runner with argv exec, process-group cancel, env whitelist and cgroup v2 limits",
+      "status": "done",
+      "gate": "G3",
+      "deps": [
+        "CB-P3-01"
+      ],
+      "evidence": [
+        "internal/executor/executor.go",
+        "internal/executor/proc_unix.go",
+        "internal/executor/limits_linux.go",
+        "internal/executor/limits_other.go",
+        "internal/executor/executor_test.go",
+        "internal/executor/limits_linux_test.go",
+        "internal/executor/limits_other_test.go"
+      ]
+    },
+    {
       "id": "CB-P6-01",
       "title": "Ledger-backed claims validator",
       "status": "done",

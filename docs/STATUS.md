@@ -17,3 +17,4 @@ Row-by-row evidence log. Generated summary: `docs/status.json` (`go run ./tools/
 | 2026-12-24 | CB-P6-01 | P6-01 | docs/CLAIMS.md + tools/claims validator; make check and CI run it; passes on current ledger |
 | 2026-12-24 | CB-P6-02 | P6-02 | losing-region table regenerated from sweep; FAILURE_TRADEOFFS links it and states 0 losing configs measured |
 | 2026-12-24 | CB-P3-01 | P3-01 | real CAS: sha256-verified reads, atomic temp+fsync+rename writes, digest path validation, pins, quota, List/Remove; crash-restart test passes |
+| 2026-12-24 | CB-P3-02 | P3-02 | executor runs compiled argv directly with env whitelist, process-group cancel, per-host cache dir; cgroup v2 limits Linux-tagged (Linux-only test skipped on macOS) |
