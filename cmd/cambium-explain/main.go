@@ -62,9 +62,11 @@ func run(args []string, stdout io.Writer) error {
 	if err != nil {
 		return err
 	}
-	sandboxID := model.SandboxID(o.sandbox)
+	var sandboxID model.SandboxID
 	if o.sandbox < 0 {
 		sandboxID = model.SandboxID(tr.Sandboxes[0].ID)
+	} else {
+		sandboxID = model.SandboxID(o.sandbox) //nolint:gosec // checked non-negative above
 	}
 	placer := placement.NewPlacer(o.link, map[string]int64{placement.StageCompile: o.slowdown})
 	decision, err := placer.Explain(view, batch, sandboxID)

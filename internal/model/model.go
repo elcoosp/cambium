@@ -93,7 +93,7 @@ func (it *InternTable) Intern(id LayerID) uint32 {
 	if i, ok := it.idx[id]; ok {
 		return i
 	}
-	i := uint32(len(it.layers))
+	i := uint32(len(it.layers)) //nolint:gosec // intern tables stay far below 2^32 entries
 	it.idx[id] = i
 	it.layers = append(it.layers, id)
 	return i
