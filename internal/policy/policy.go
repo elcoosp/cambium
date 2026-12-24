@@ -2,144 +2,201 @@
 package policy
 
 import (
-	"math/rand"
-
 	"github.com/elcoosp/cambium/internal/model"
 )
 
-// Policy implements the model Policy interface with various placement strategies.
+// Policy implements a set of honest placement baselines.
+// Every method is pure: it never mutates the view and the same input always
+// produces the same output. Admission respects sandbox demand and decrements
+// residual host capacity across the batch.
 type Policy struct {
-	// rng is the random number generator for randomized policies.
-	rng *rand.Rand
+	seed uint64
 }
 
 // NewPolicy creates a new Policy with the given seed.
 func NewPolicy(seed int64) *Policy {
-	return &Policy{
-		rng: rand.New(rand.NewSource(seed)),
-	}
+	return &Policy{seed: uint64(seed)} //nolint:gosec // seed is only mixed as bits, wraparound is intended
 }
 
-// Place implements the model Policy interface. Place is pure: same input, same output.
+// Place implements the model Policy interface using round-robin placement.
 func (p *Policy) Place(view *model.Cluster, batch []model.Sandbox, out []model.Assignment) []model.Assignment {
-	if len(batch) == 0 {
-		return out
-	}
-	// Default: round-robin
-	return p.roundRobin(view, batch, out)
+	return p.RoundRobin(view, batch, out)
 }
 
-// Random places sandboxes randomly on hosts that fit.
-func (p *Policy) Random(view *model.Cluster, batch []model.Sandbox, out []model.Assignment) []model.Assignment {
-	if len(batch) == 0 || len(view.Hosts) == 0 {
-		return out
+type resid struct {
+	free model.Resources
+}
+
+func newResiduals(view *model.Cluster) []resid {
+	r := make([]resid, len(view.Hosts))
+	for i := range view.Hosts {
+		r[i] = resid{free: view.Hosts[i].Free}
 	}
-	// Assign each sandbox to a random suitable host
-	for i, sb := range batch {
-		if i >= len(out) {
-			break
-		}
-		// Pick a random host
-		hIdx := p.rng.Intn(len(view.Hosts))
-		host := &view.Hosts[hIdx]
-		out[i] = model.Assignment{
-			Sandbox: sb.ID,
-			Host:    host.ID,
-			Reason:  model.Reason{},
-		}
+	return r
+}
+
+func fitsHost(free, demand model.Resources) bool {
+	return free.MilliCPU >= demand.MilliCPU && free.MemBytes >= demand.MemBytes
+}
+
+func admit(res *resid, demand model.Resources) {
+	res.free.MilliCPU -= demand.MilliCPU
+	res.free.MemBytes -= demand.MemBytes
+}
+
+func ensureOut(out []model.Assignment, n int) []model.Assignment {
+	if len(out) < n {
+		return make([]model.Assignment, n)
 	}
 	return out
 }
 
-// LeastLoaded places sandboxes on hosts with the most free resources.
+// LeastLoaded places each sandbox on the fitting host with the most free CPU
+// (ties: most free memory, then lowest host ID) and decrements its free
+// resources for the rest of the batch.
 func (p *Policy) LeastLoaded(view *model.Cluster, batch []model.Sandbox, out []model.Assignment) []model.Assignment {
 	if len(batch) == 0 || len(view.Hosts) == 0 {
 		return out
 	}
-	// Sort hosts by free resources (descending)
-	hostIndices := make([]int, len(view.Hosts))
-	for i := range hostIndices {
-		hostIndices[i] = i
-	}
-	// Simple sort by free MilliCPU (for demo; use heap in production)
-	for i := 0; i < len(hostIndices); i++ {
-		for j := i + 1; j < len(hostIndices); j++ {
-			if view.Hosts[hostIndices[j]].Free.MilliCPU > view.Hosts[hostIndices[i]].Free.MilliCPU {
-				hostIndices[i], hostIndices[j] = hostIndices[j], hostIndices[i]
+	out = ensureOut(out, len(batch))
+	res := newResiduals(view)
+	for i, sb := range batch {
+		best := -1
+		for hi := range view.Hosts {
+			if !fitsHost(res[hi].free, sb.Demand) {
+				continue
+			}
+			if best < 0 {
+				best = hi
+				continue
+			}
+			bf, cf := res[best].free, res[hi].free
+			better := cf.MilliCPU > bf.MilliCPU ||
+				(cf.MilliCPU == bf.MilliCPU && cf.MemBytes > bf.MemBytes) ||
+				(cf.MilliCPU == bf.MilliCPU && cf.MemBytes == bf.MemBytes && view.Hosts[hi].ID < view.Hosts[best].ID)
+			if better {
+				best = hi
 			}
 		}
-	}
-	// Assign each sandbox to the least-loaded host that fits
-	for i, sb := range batch {
-		if i >= len(out) {
-			break
+		if best < 0 {
+			out[i] = model.Assignment{Sandbox: sb.ID, Host: model.UnassignedHost}
+			continue
 		}
-		hostIdx := hostIndices[i%len(hostIndices)]
-		host := &view.Hosts[hostIdx]
-		out[i] = model.Assignment{
-			Sandbox: sb.ID,
-			Host:    host.ID,
-			Reason:  model.Reason{},
-		}
+		admit(&res[best], sb.Demand)
+		out[i] = model.Assignment{Sandbox: sb.ID, Host: view.Hosts[best].ID}
 	}
 	return out
 }
 
-// RoundRobin places sandboxes round-robin across hosts.
-func (p *Policy) roundRobin(view *model.Cluster, batch []model.Sandbox, out []model.Assignment) []model.Assignment {
+// Random places each sandbox on a pseudo-random fitting host. The choice is
+// derived deterministically from the policy seed, the sandbox ID and the batch
+// position, so Place stays pure.
+func (p *Policy) Random(view *model.Cluster, batch []model.Sandbox, out []model.Assignment) []model.Assignment {
 	if len(batch) == 0 || len(view.Hosts) == 0 {
 		return out
 	}
+	out = ensureOut(out, len(batch))
+	res := newResiduals(view)
 	for i, sb := range batch {
-		if i >= len(out) {
-			break
+		start := int(mix64(p.seed^uint64(sb.ID)^uint64(i)) % uint64(len(view.Hosts))) //nolint:gosec // result is < len(view.Hosts)
+		picked := -1
+		for off := 0; off < len(view.Hosts); off++ {
+			hi := (start + off) % len(view.Hosts)
+			if fitsHost(res[hi].free, sb.Demand) {
+				picked = hi
+				break
+			}
 		}
-		hIdx := i % len(view.Hosts)
-		host := &view.Hosts[hIdx]
-		out[i] = model.Assignment{
-			Sandbox: sb.ID,
-			Host:    host.ID,
-			Reason:  model.Reason{},
+		if picked < 0 {
+			out[i] = model.Assignment{Sandbox: sb.ID, Host: model.UnassignedHost}
+			continue
 		}
+		admit(&res[picked], sb.Demand)
+		out[i] = model.Assignment{Sandbox: sb.ID, Host: view.Hosts[picked].ID}
 	}
 	return out
 }
 
-// Locality places sandboxes on hosts that already have the required layers (locality-aware).
+// RoundRobin places sandboxes round-robin over fitting hosts.
+func (p *Policy) RoundRobin(view *model.Cluster, batch []model.Sandbox, out []model.Assignment) []model.Assignment {
+	if len(batch) == 0 || len(view.Hosts) == 0 {
+		return out
+	}
+	out = ensureOut(out, len(batch))
+	res := newResiduals(view)
+	cursor := 0
+	for i, sb := range batch {
+		picked := -1
+		for off := 0; off < len(view.Hosts); off++ {
+			hi := (cursor + off) % len(view.Hosts)
+			if fitsHost(res[hi].free, sb.Demand) {
+				picked = hi
+				cursor = (hi + 1) % len(view.Hosts)
+				break
+			}
+		}
+		if picked < 0 {
+			out[i] = model.Assignment{Sandbox: sb.ID, Host: model.UnassignedHost}
+			continue
+		}
+		admit(&res[picked], sb.Demand)
+		out[i] = model.Assignment{Sandbox: sb.ID, Host: view.Hosts[picked].ID}
+	}
+	return out
+}
+
+// Locality places each sandbox on the fitting host that already caches the most
+// of its layers, breaking ties by lowest host ID. When no fitting host caches
+// any layer it falls back to round-robin over fitting hosts.
 func (p *Policy) Locality(view *model.Cluster, batch []model.Sandbox, out []model.Assignment) []model.Assignment {
 	if len(batch) == 0 || len(view.Hosts) == 0 {
 		return out
 	}
-	// For each sandbox, prefer a host that already has its layers
+	out = ensureOut(out, len(batch))
+	res := newResiduals(view)
+	cursor := 0
 	for i, sb := range batch {
-		if i >= len(out) {
-			break
-		}
-		// Find host with maximum cached layers
-		bestHostIdx := -1
-		bestCount := -1
-		for hIdx, host := range view.Hosts {
+		best, bestCount := -1, 0
+		for hi := range view.Hosts {
+			if !fitsHost(res[hi].free, sb.Demand) {
+				continue
+			}
 			counted := 0
 			for _, lid := range sb.Layers {
-				if _, ok := host.Cached[lid]; ok {
+				if _, ok := view.Hosts[hi].Cached[lid]; ok {
 					counted++
 				}
 			}
 			if counted > bestCount {
 				bestCount = counted
-				bestHostIdx = hIdx
+				best = hi
 			}
 		}
-		// Fall back to round-robin if no host has cached layers
-		if bestHostIdx == -1 {
-			bestHostIdx = i % len(view.Hosts)
+		if best < 0 {
+			for off := 0; off < len(view.Hosts); off++ {
+				hi := (cursor + off) % len(view.Hosts)
+				if fitsHost(res[hi].free, sb.Demand) {
+					best = hi
+					cursor = (hi + 1) % len(view.Hosts)
+					break
+				}
+			}
 		}
-		host := &view.Hosts[bestHostIdx]
-		out[i] = model.Assignment{
-			Sandbox: sb.ID,
-			Host:    host.ID,
-			Reason:  model.Reason{},
+		if best < 0 {
+			out[i] = model.Assignment{Sandbox: sb.ID, Host: model.UnassignedHost}
+			continue
 		}
+		admit(&res[best], sb.Demand)
+		out[i] = model.Assignment{Sandbox: sb.ID, Host: view.Hosts[best].ID}
 	}
 	return out
+}
+
+func mix64(x uint64) uint64 {
+	x ^= x >> 33
+	x *= 0xff51afd7ed558ccd
+	x ^= x >> 33
+	x *= 0xc4ceb9fe1a85ec53
+	x ^= x >> 33
+	return x
 }

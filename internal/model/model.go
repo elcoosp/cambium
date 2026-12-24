@@ -29,9 +29,11 @@ type Sandbox struct {
 // Host represents a compute host with resources and link bandwidth.
 type Host struct {
 	ID         uint32
+	Capacity   Resources
 	Free       Resources
 	Running    int
 	Cached     map[LayerID]struct{}
+	Pinned     map[LayerID]struct{}
 	LinkBytes  int64  // bytes per second
 	CacheBytes uint64 // layer cache capacity in bytes
 }
@@ -113,73 +115,81 @@ func (it *internTable) lookup(i int) (LayerID, bool) {
 	return it.layers[i], true
 }
 
-// missingBytes returns the number of bytes missing on a host given its cached layers
-// and the layers needed by a sandbox.
-//
-//nolint:unused // replaced by real invariant checkers in CB-P0-04
-func missingBytes(hostCached map[LayerID]struct{}, sandboxLayers []Layer) int64 {
-	// Build a set of host's cached layers for quick lookup.
-	cachedSet := make(map[LayerID]struct{}, len(hostCached))
-	for lid := range hostCached {
-		cachedSet[lid] = struct{}{}
+// RunningSandbox records a sandbox committed to a host.
+type RunningSandbox struct {
+	Sandbox Sandbox
+	Host    uint32
+}
+
+// AcceptedResult is a sandbox result reported by an executor under an epoch.
+type AcceptedResult struct {
+	Sandbox SandboxID
+	Epoch   uint64
+}
+
+// InvariantError describes a violated invariant.
+type InvariantError struct {
+	Invariant string
+	Host      uint32
+	Sandbox   SandboxID
+	Detail    string
+}
+
+func (e *InvariantError) Error() string {
+	if e.Detail != "" {
+		return e.Invariant + ": " + e.Detail
 	}
-	// For each layer in the sandbox, check if it's missing on the host.
-	var total int64
-	for _, sl := range sandboxLayers {
-		if _, ok := cachedSet[sl.ID]; !ok {
-			total += sl.Bytes
+	return e.Invariant + " violated"
+}
+
+// ValidateInvariant1 checks that committed resources of running sandboxes never
+// exceed any host's capacity (CPU and RAM).
+func ValidateInvariant1(hosts []Host, running []RunningSandbox) error {
+	committed := make(map[uint32]Resources, len(hosts))
+	for _, rs := range running {
+		c := committed[rs.Host]
+		c.MilliCPU += rs.Sandbox.Demand.MilliCPU
+		c.MemBytes += rs.Sandbox.Demand.MemBytes
+		committed[rs.Host] = c
+	}
+	for _, h := range hosts {
+		c := committed[h.ID]
+		if h.Capacity.MilliCPU > 0 && c.MilliCPU > h.Capacity.MilliCPU {
+			return &InvariantError{Invariant: "I1", Host: h.ID, Detail: "committed CPU exceeds capacity"}
+		}
+		if h.Capacity.MemBytes > 0 && c.MemBytes > h.Capacity.MemBytes {
+			return &InvariantError{Invariant: "I1", Host: h.ID, Detail: "committed memory exceeds capacity"}
 		}
 	}
-	return total
+	return nil
 }
 
-// emptyCluster returns a cluster with no hosts and no layers.
-//
-//nolint:unused // replaced by real invariant checkers in CB-P0-04
-func emptyCluster() *Cluster {
-	return &Cluster{
-		Hosts:  []Host{},
-		Layers: make(map[LayerID]Layer),
-	}
-}
-
-// validateInvariant1 checks that committed resources never exceed host capacity.
-//
-//nolint:unused // replaced by real invariant checkers in CB-P0-04
-func validateInvariant1(cluster *Cluster) bool {
-	for _, h := range cluster.Hosts {
-		// For now, just check running sandboxes don't exceed a threshold
-		if h.Running > 10 {
-			return false
+// ValidateInvariant2 checks that a running sandbox has every layer resident and
+// pinned on its host.
+func ValidateInvariant2(host Host, sb Sandbox) error {
+	for _, lid := range sb.Layers {
+		if _, ok := host.Cached[lid]; !ok {
+			return &InvariantError{Invariant: "I2", Host: host.ID, Sandbox: sb.ID, Detail: "layer not resident"}
+		}
+		if _, ok := host.Pinned[lid]; !ok {
+			return &InvariantError{Invariant: "I2", Host: host.ID, Sandbox: sb.ID, Detail: "layer not pinned"}
 		}
 	}
-	return true
+	return nil
 }
 
-// validateInvariant2 checks that a running sandbox has all its layers present and pinned.
-//
-//nolint:unused // replaced by real invariant checkers in CB-P0-04
-func validateInvariant2(sandbox *Sandbox, cluster *Cluster) bool {
-	// Check all layers are present on some host
-	for _, lid := range sandbox.Layers {
-		if _, ok := cluster.Layers[lid]; !ok {
-			return false
+// ValidateInvariant3 checks that a sandbox has at most one accepted result and
+// that it was produced under the current epoch.
+func ValidateInvariant3(results map[SandboxID][]AcceptedResult, currentEpoch uint64) error {
+	for sb, list := range results {
+		if len(list) > 1 {
+			return &InvariantError{Invariant: "I3", Sandbox: sb, Detail: "more than one accepted result"}
+		}
+		for _, r := range list {
+			if r.Epoch != currentEpoch {
+				return &InvariantError{Invariant: "I3", Sandbox: sb, Detail: "stale epoch result accepted"}
+			}
 		}
 	}
-	return true
-}
-
-// validateInvariant3 checks that a sandbox has at most one accepted result, from the current epoch.
-//
-//nolint:unused // replaced by real invariant checkers in CB-P0-04
-func validateInvariant3() bool {
-	// Placeholder - implemented in test
-	return true
-}
-
-// initModel initializes the model with default values.
-//
-//nolint:unused // replaced by real invariant checkers in CB-P0-04
-func initModel() *Cluster {
-	return emptyCluster()
+	return nil
 }
