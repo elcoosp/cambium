@@ -27,7 +27,10 @@ eval:
 	go run ./tools/sweep
 	go run ./tools/figures
 
-check: fmt vet lint test vuln
+check: fmt vet lint test vuln claims
+
+claims:
+	go run ./tools/claims
 
 clean:
 	rm -f *.prof *.pfb

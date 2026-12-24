@@ -24,7 +24,7 @@ This repository is mid-hardening. The table below is the honest status of every 
 | `internal/policy` | Implemented, tested | Pure, fit-aware baselines: least-loaded, random (seeded, pure), round-robin, locality. |
 | `internal/slowdown` | Implemented, tested | Per-stage factor table with deterministic `String()`. Defaults are placeholders, not measurements. |
 | `internal/eval` | Implemented, tested | 30-seed sweep with 95% CIs, losing-region detection; `make eval` regenerates raw rows, summary and figures ([`docs/figures/`](docs/figures/)). |
-| `internal/sim` | Implemented, tested | Heap-ordered (time, seq) discrete-event engine, virtual clock, injected seed, canonical NDJSON log with SHA-256 hash; 1 000 same-seed runs byte-identical. 2.97 M events/s on Apple M4 (ledger row `sim-des-throughput`). |
+| `internal/sim` | Implemented, tested | Heap-ordered (time, seq) discrete-event engine, virtual clock, injected seed, canonical NDJSON log with SHA-256 hash; 1 000 same-seed runs byte-identical. 2.97 M events/s on Apple M4 <!-- claim:sim-des-throughput -->. |
 | `internal/trace` | Implemented, tested | Version 1 JSON schema ([`spec/trace-v1.schema.json`](spec/trace-v1.schema.json)), strict parser, `FuzzParseTrace`, lineage generator (children inherit all parent layers + private SHA-256 deltas), golden traces. |
 | `internal/metrics` | Implemented, tested | Injected-clock event rate, sorted deterministic `Summary()`. |
 | `internal/layerstore`, `internal/executor`, `internal/controller` | Placeholder | Live-system implementations land in CB-P3-01..04. |

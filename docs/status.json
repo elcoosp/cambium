@@ -153,6 +153,20 @@
         "docs/figures/sweep-total.svg",
         "docs/figures/losing-regions.md"
       ]
+    },
+    {
+      "id": "CB-P6-01",
+      "title": "Ledger-backed claims validator",
+      "status": "done",
+      "gate": "G6",
+      "deps": [
+        "CB-P1-04"
+      ],
+      "evidence": [
+        "docs/CLAIMS.md",
+        "bench/ledger.jsonl",
+        "tools/claims/main.go"
+      ]
     }
   ]
 }
