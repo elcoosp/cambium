@@ -119,6 +119,21 @@
         "internal/trace/testdata/golden/",
         "tools/gentrace/main.go"
       ]
+    },
+    {
+      "id": "CB-P1-03",
+      "title": "Baselines and lower bound wired into the simulator; metrics with real rates",
+      "status": "done",
+      "gate": "G1",
+      "deps": [
+        "CB-P1-02"
+      ],
+      "evidence": [
+        "internal/sim/scenario.go",
+        "internal/sim/scenario_test.go",
+        "internal/metrics/metrics.go",
+        "cmd/cambium-sim/main.go"
+      ]
     }
   ]
 }
