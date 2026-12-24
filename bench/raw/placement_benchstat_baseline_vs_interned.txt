@@ -1,0 +1,25 @@
+goos: darwin
+goarch: arm64
+pkg: github.com/elcoosp/cambium/internal/placement
+cpu: Apple M4
+               │ bench/raw/placement_bench_baseline_91fdb55.txt │ bench/raw/placement_bench_interned.txt │
+               │                     sec/op                     │     sec/op      vs base                │
+Place32x100-10                                    26.717m ± 35%     1.448m ±  9%  -94.58% (p=0.000 n=10)
+PlaceSmall-10                                      33.59µ ± 57%     16.65µ ± 39%  -50.43% (p=0.000 n=10)
+geomean                                            947.3µ           155.3µ        -83.61%
+
+               │ bench/raw/placement_bench_baseline_91fdb55.txt │   bench/raw/placement_bench_interned.txt    │
+               │                      B/op                      │      B/op       vs base                     │
+Place32x100-10                                 10355377.00 ± 0%     24.00 ± 196%  -100.00% (p=0.000 n=10)
+PlaceSmall-10                                      5.969Ki ± 0%   0.000Ki ±   0%  -100.00% (p=0.000 n=10)
+geomean                                            245.7Ki                        ?                       ¹ ²
+¹ summaries must be >0 to compute geomean
+² ratios must be >0 to compute geomean
+
+               │ bench/raw/placement_bench_baseline_91fdb55.txt │ bench/raw/placement_bench_interned.txt  │
+               │                   allocs/op                    │ allocs/op   vs base                     │
+Place32x100-10                                      29.08k ± 0%   0.00k ± 0%  -100.00% (p=0.000 n=10)
+PlaceSmall-10                                        62.00 ± 0%    0.00 ± 0%  -100.00% (p=0.000 n=10)
+geomean                                             1.343k                    ?                       ¹ ²
+¹ summaries must be >0 to compute geomean
+² ratios must be >0 to compute geomean

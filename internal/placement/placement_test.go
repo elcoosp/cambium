@@ -367,3 +367,16 @@ func TestPlaceProperty(t *testing.T) {
 		}
 	})
 }
+
+func TestPlaceZeroAllocs(t *testing.T) {
+	view, batch := benchScenario(32, 100, 16, 8, 8, 4096)
+	p := NewPlacer(1_000_000_000, map[string]int64{StageCompile: 1000})
+	out := make([]model.Assignment, len(batch))
+	p.Place(view, batch, out)
+	allocs := testing.AllocsPerRun(20, func() {
+		p.Place(view, batch, out)
+	})
+	if allocs != 0 {
+		t.Fatalf("Place allocs/run after warm-up = %v, want 0", allocs)
+	}
+}
