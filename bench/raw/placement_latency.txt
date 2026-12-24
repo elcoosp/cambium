@@ -1,0 +1,6 @@
+=== RUN   TestPlaceLatencyOpenLoop
+    latency_test.go:54: open-loop Place 32 siblings x 100 hosts over 1000 decisions at 2ms interval
+    latency_test.go:55: latency from intended send time: p50=146.916µs p99=768.125µs p999=3.872375ms max=3.872375ms
+--- PASS: TestPlaceLatencyOpenLoop (2.00s)
+PASS
+ok  	github.com/elcoosp/cambium/internal/placement	2.193s
