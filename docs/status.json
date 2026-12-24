@@ -186,6 +186,23 @@
       ]
     },
     {
+      "id": "CB-P3-03",
+      "title": "overlayfs workspaces on Linux with documented copy fallback",
+      "status": "done",
+      "gate": "G3",
+      "deps": [
+        "CB-P3-02"
+      ],
+      "evidence": [
+        "internal/workspace/workspace.go",
+        "internal/workspace/overlay_linux.go",
+        "internal/workspace/overlay_other.go",
+        "internal/workspace/workspace_test.go",
+        "internal/workspace/overlay_linux_test.go",
+        "internal/workspace/overlay_other_test.go"
+      ]
+    },
+    {
       "id": "CB-P6-01",
       "title": "Ledger-backed claims validator",
       "status": "done",
