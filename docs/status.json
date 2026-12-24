@@ -103,6 +103,22 @@
         "bench/run_sim_bench.sh",
         "bench/ledger.jsonl"
       ]
+    },
+    {
+      "id": "CB-P1-02",
+      "title": "Trace v1 schema, strict parser, fuzzing and lineage generator",
+      "status": "done",
+      "gate": "G1",
+      "deps": [
+        "CB-P1-01"
+      ],
+      "evidence": [
+        "spec/trace-v1.schema.json",
+        "internal/trace/trace.go",
+        "internal/trace/trace_test.go",
+        "internal/trace/testdata/golden/",
+        "tools/gentrace/main.go"
+      ]
     }
   ]
 }

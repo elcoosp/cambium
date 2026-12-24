@@ -25,7 +25,8 @@ func main() {
 	if err := clock.Run(nil); err != nil {
 		panic(err)
 	}
-	fmt.Printf("Processed %d events, log hash %x\n", clock.Sequence(), clock.LogHash()[:4])
+	hash := clock.LogHash()
+	fmt.Printf("Processed %d events, log hash %x\n", clock.Sequence(), hash[:4])
 
 	fmt.Println("=== Demo Complete ===")
 }
