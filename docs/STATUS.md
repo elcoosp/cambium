@@ -15,3 +15,4 @@ Row-by-row evidence log. Generated summary: `docs/status.json` (`go run ./tools/
 | 2026-12-24 | CB-P1-03 | P1-03 | cambium-sim NDJSON over all baselines + lower bound; metrics real rate/sorted; deterministic runs |
 | 2026-12-24 | CB-P1-04 | P1-04 | 30-seed sweep (4800 rows) + CIs + losing-region detection; make eval regenerates raw/summary/svg/md |
 | 2026-12-24 | CB-P6-01 | P6-01 | docs/CLAIMS.md + tools/claims validator; make check and CI run it; passes on current ledger |
+| 2026-12-24 | CB-P6-02 | P6-02 | losing-region table regenerated from sweep; FAILURE_TRADEOFFS links it and states 0 losing configs measured |

@@ -167,6 +167,22 @@
         "bench/ledger.jsonl",
         "tools/claims/main.go"
       ]
+    },
+    {
+      "id": "CB-P6-02",
+      "title": "Losing-region section regenerated from real sweeps",
+      "status": "done",
+      "gate": "G6",
+      "deps": [
+        "CB-P1-04",
+        "CB-P6-01"
+      ],
+      "evidence": [
+        "docs/figures/losing-regions.md",
+        "tools/figures/main.go",
+        "bench/sweep-summary.json",
+        "FAILURE_TRADEOFFS.md"
+      ]
     }
   ]
 }
