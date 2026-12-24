@@ -13,6 +13,9 @@ import (
 	"strconv"
 	"strings"
 	"sync/atomic"
+	"time"
+
+	"github.com/elcoosp/cambium/internal/clock"
 )
 
 // Sentinel errors returned by Executor operations.
@@ -21,6 +24,8 @@ var (
 	ErrEmptyCommand = errors.New("executor: empty command")
 	// ErrNonZeroExit is wrapped by *ExitError when a command exits non-zero.
 	ErrNonZeroExit = errors.New("executor: command exited non-zero")
+	// ErrLeaseExpired is returned when a sandbox loses its lease while running.
+	ErrLeaseExpired = errors.New("executor: lease expired")
 )
 
 // ExitError reports a non-zero command exit code.
@@ -182,6 +187,41 @@ func (e *Executor) Run(ctx context.Context, sandboxID uint64, argv []string) (Re
 	}
 	res.ExitCode = 0
 	return res, nil
+}
+
+// RunWithLease runs argv under a local lease deadline. A partitioned executor
+// cannot be told to stop by the controller, so it enforces the deadline it
+// was granted: when ttl elapses on the injected clock the command's process
+// group is killed and ErrLeaseExpired is returned.
+func (e *Executor) RunWithLease(ctx context.Context, sandboxID uint64, argv []string, ttl time.Duration, clk clock.Clock) (Result, error) {
+	if clk == nil {
+		clk = clock.Real{}
+	}
+	if ttl <= 0 {
+		return Result{}, ErrLeaseExpired
+	}
+	runCtx, cancel := context.WithCancel(ctx)
+	defer cancel()
+
+	var expired atomic.Bool
+	watcherDone := make(chan struct{})
+	go func() {
+		defer close(watcherDone)
+		select {
+		case <-clk.After(ttl):
+			expired.Store(true)
+			cancel()
+		case <-runCtx.Done():
+		}
+	}()
+
+	res, err := e.Run(runCtx, sandboxID, argv)
+	cancel()
+	<-watcherDone
+	if expired.Load() {
+		return res, ErrLeaseExpired
+	}
+	return res, err
 }
 
 func (e *Executor) env() []string {

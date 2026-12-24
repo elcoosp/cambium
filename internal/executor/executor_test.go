@@ -13,6 +13,8 @@ import (
 	"time"
 
 	googoleak "go.uber.org/goleak"
+
+	"github.com/elcoosp/cambium/internal/clock"
 )
 
 func TestMain(m *testing.M) {
@@ -227,6 +229,60 @@ func TestRunTruncatesLargeOutput(t *testing.T) {
 	if len(res.Stdout) != 4 {
 		t.Fatalf("len(Stdout) = %d, want 4", len(res.Stdout))
 	}
+}
+
+func TestRunWithLeaseSelfStopsOnExpiry(t *testing.T) {
+	bin := buildHelper(t)
+	e := newTestExecutor(t, Config{ID: 1})
+	pidFile := filepath.Join(t.TempDir(), "child.pid")
+	clk := clock.NewFake(time.Unix(1000, 0))
+
+	done := make(chan error, 1)
+	go func() {
+		_, err := e.RunWithLease(context.Background(), 5, []string{bin, "sleep", pidFile}, 10*time.Second, clk)
+		done <- err
+	}()
+
+	var childPID int
+	deadline := time.Now().Add(3 * time.Second)
+	for time.Now().Before(deadline) {
+		raw, err := os.ReadFile(pidFile)
+		if err == nil && len(raw) > 0 {
+			childPID, _ = strconv.Atoi(strings.TrimSpace(string(raw)))
+			if childPID > 0 {
+				break
+			}
+		}
+		time.Sleep(10 * time.Millisecond)
+	}
+	if childPID == 0 {
+		t.Fatal("helper did not report a child pid")
+	}
+	for clk.PendingTimers() == 0 && time.Now().Before(deadline) {
+		time.Sleep(5 * time.Millisecond)
+	}
+	if clk.PendingTimers() == 0 {
+		t.Fatal("lease watcher did not register a timer")
+	}
+	clk.Advance(11 * time.Second)
+
+	select {
+	case err := <-done:
+		if !errors.Is(err, ErrLeaseExpired) {
+			t.Fatalf("RunWithLease error = %v, want ErrLeaseExpired", err)
+		}
+	case <-time.After(5 * time.Second):
+		t.Fatal("RunWithLease did not stop after lease expiry")
+	}
+
+	deadline = time.Now().Add(3 * time.Second)
+	for time.Now().Before(deadline) {
+		if err := syscall.Kill(childPID, 0); errors.Is(err, syscall.ESRCH) {
+			return
+		}
+		time.Sleep(10 * time.Millisecond)
+	}
+	t.Fatalf("child process %d survived lease expiry", childPID)
 }
 
 func TestThrottleAndResources(t *testing.T) {

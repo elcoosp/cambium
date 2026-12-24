@@ -203,6 +203,31 @@
       ]
     },
     {
+      "id": "CB-P3-04",
+      "title": "cambiumd gRPC controller daemon with leases, epoch fencing, idempotent placement and restart rebuild",
+      "status": "done",
+      "gate": "G3",
+      "deps": [
+        "CB-P3-03"
+      ],
+      "evidence": [
+        "api/cambium/v1/cambium.proto",
+        "api/cambium/v1/cambium.pb.go",
+        "api/cambium/v1/cambium_grpc.pb.go",
+        "internal/clock/clock.go",
+        "internal/controller/controller.go",
+        "internal/controller/service.go",
+        "internal/controller/transport.go",
+        "internal/controller/transport_linux.go",
+        "internal/controller/transport_other.go",
+        "internal/controller/controller_test.go",
+        "internal/controller/tls_test.go",
+        "internal/controller/transport_linux_test.go",
+        "internal/executor/executor.go",
+        "cmd/cambiumd/main.go"
+      ]
+    },
+    {
       "id": "CB-P6-01",
       "title": "Ledger-backed claims validator",
       "status": "done",
