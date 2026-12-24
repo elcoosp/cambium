@@ -155,6 +155,25 @@
       ]
     },
     {
+      "id": "CB-P2-01",
+      "title": "Interned bitset hot path behind the unchanged Policy/Placer contract",
+      "status": "done",
+      "gate": "G2",
+      "deps": [
+        "CB-P1-04"
+      ],
+      "evidence": [
+        "internal/placement/placement.go",
+        "internal/placement/placement_test.go",
+        "internal/placement/placement_bench_test.go",
+        "internal/model/model.go",
+        "bench/raw/placement_bench_baseline_91fdb55.txt",
+        "bench/raw/placement_bench_interned.txt",
+        "bench/raw/placement_benchstat_baseline_vs_interned.txt",
+        "bench/ledger.jsonl"
+      ]
+    },
+    {
       "id": "CB-P6-01",
       "title": "Ledger-backed claims validator",
       "status": "done",
