@@ -1,7 +1,11 @@
 // Package slowdown implements the slowdown component.
 package slowdown
 
-import "fmt"
+import (
+	"fmt"
+	"sort"
+	"strings"
+)
 
 // Table maps stage types (compile, test, git) to slowdown factors.
 // These are measured on the executor per stage type, never guessed.
@@ -33,5 +37,10 @@ func (s Table) String() string {
 	for k := range s {
 		keys = append(keys, k)
 	}
-	return fmt.Sprintf("Table{%v}", keys)
+	sort.Strings(keys)
+	parts := make([]string, 0, len(keys))
+	for _, k := range keys {
+		parts = append(parts, fmt.Sprintf("%s=%d", k, s[k]))
+	}
+	return "Table{" + strings.Join(parts, ", ") + "}"
 }

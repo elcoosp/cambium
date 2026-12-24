@@ -59,3 +59,35 @@ func TestInvariant3SingleResultCurrentEpoch(t *testing.T) {
 		t.Fatal("duplicate accepted result must fail I3")
 	}
 }
+
+func TestInternTable(t *testing.T) {
+	it := newInternTable()
+	a, b := testLID(1), testLID(2)
+	if got := it.intern(a); got != 0 {
+		t.Fatalf("intern(a) = %d, want 0", got)
+	}
+	if got := it.intern(b); got != 1 {
+		t.Fatalf("intern(b) = %d, want 1", got)
+	}
+	if got := it.intern(a); got != 0 {
+		t.Fatalf("intern(a) again = %d, want 0", got)
+	}
+	if id, ok := it.lookup(1); !ok || id != b {
+		t.Fatalf("lookup(1) = %x, %v, want b", id, ok)
+	}
+	if _, ok := it.lookup(2); ok {
+		t.Fatal("lookup out of range should fail")
+	}
+	if _, ok := it.lookup(-1); ok {
+		t.Fatal("lookup negative should fail")
+	}
+}
+
+func TestInvariantErrorFormatting(t *testing.T) {
+	if got := (&InvariantError{Invariant: "I2"}).Error(); got != "I2 violated" {
+		t.Fatalf("Error() = %q", got)
+	}
+	if got := (&InvariantError{Invariant: "I2", Detail: "missing"}).Error(); got != "I2: missing" {
+		t.Fatalf("Error() = %q", got)
+	}
+}
