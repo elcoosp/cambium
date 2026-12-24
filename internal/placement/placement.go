@@ -126,6 +126,10 @@ func (p *Placer) internLayer(it *model.InternTable, layers map[model.LayerID]mod
 // ties are broken by host ID ascending. Sandboxes that no host can admit get
 // model.UnassignedHost.
 func (p *Placer) Place(view *model.Cluster, batch []model.Sandbox, out []model.Assignment) []model.Assignment {
+	return p.place(view, batch, out, nil)
+}
+
+func (p *Placer) place(view *model.Cluster, batch []model.Sandbox, out []model.Assignment, capture *explainCapture) []model.Assignment {
 	if len(batch) == 0 || len(view.Hosts) == 0 {
 		return out
 	}
@@ -232,11 +236,15 @@ func (p *Placer) Place(view *model.Cluster, batch []model.Sandbox, out []model.A
 		bestTotal := int64(math.MaxInt64)
 		var bestReason model.Reason
 		var bestPendingBytes int64
+		recording := capture != nil && sb.ID == capture.sandboxID
 
 		for hi := range hosts {
 			host := &hosts[hi]
 			st := &states[hi]
 			if !fits(st.free, sb.Demand) {
+				if recording {
+					capture.addNotFit(host.ID)
+				}
 				continue
 			}
 			cb := cachedBits[hi*words : hi*words+words]
@@ -254,6 +262,9 @@ func (p *Placer) Place(view *model.Cluster, batch []model.Sandbox, out []model.A
 				EvictionNs:   eviction,
 			}
 			total := reason.Total()
+			if recording {
+				capture.addEvaluated(host.ID, reason, total)
+			}
 			if best < 0 || total < bestTotal || (total == bestTotal && host.ID < bestHostID) {
 				copy(bestPending, work)
 				bestPendingBytes = pendingBytes
@@ -262,6 +273,15 @@ func (p *Placer) Place(view *model.Cluster, batch []model.Sandbox, out []model.A
 				bestTotal = total
 				bestReason = reason
 			}
+		}
+		if recording {
+			chosenHost := model.UnassignedHost
+			var chosenReason model.Reason
+			if best >= 0 {
+				chosenHost = hosts[best].ID
+				chosenReason = bestReason
+			}
+			capture.finish(chosenHost, chosenReason)
 		}
 
 		if best < 0 {

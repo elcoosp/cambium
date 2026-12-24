@@ -100,7 +100,9 @@ func layerID(hexID string) (model.LayerID, error) {
 	return id, nil
 }
 
-func buildView(sc *Scenario) (*model.Cluster, []model.Sandbox, error) {
+// BuildView converts a scenario into the pure placement view and sibling batch.
+// The returned cluster never aliases the scenario host maps.
+func BuildView(sc *Scenario) (*model.Cluster, []model.Sandbox, error) {
 	layers := make(map[model.LayerID]model.Layer, len(sc.Trace.Sandboxes)*2+1)
 	batch := make([]model.Sandbox, len(sc.Trace.Sandboxes))
 	for i, ts := range sc.Trace.Sandboxes {
@@ -257,7 +259,7 @@ func RunPolicy(sc *Scenario, name string) (Result, error) {
 	if sc == nil || sc.Trace == nil {
 		return Result{}, errors.New("sim: nil scenario")
 	}
-	view, batch, err := buildView(sc)
+	view, batch, err := BuildView(sc)
 	if err != nil {
 		return Result{}, err
 	}

@@ -1,0 +1,6 @@
+sandbox 4 -> host 1
+chosen reason: transfer=2749000ns contention=500000ns eviction=0ns total=3249000ns
+candidates:
+  host 1 chosen transfer=2749000ns contention=500000ns eviction=0ns total=3249000ns
+  host 2 higher-cost transfer=10941000ns contention=0ns eviction=0ns total=10941000ns
+  host 3 higher-cost transfer=10941000ns contention=0ns eviction=0ns total=10941000ns

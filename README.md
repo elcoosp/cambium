@@ -19,7 +19,7 @@ This repository is mid-hardening. The table below is the honest status of every 
 | Component | State | Notes |
 |---|---|---|
 | `internal/model` | Implemented, tested | Types, `Reason{TransferNs, ContentionNs, EvictionNs}`, real invariant checkers I1/I2/I3 (`ValidateInvariant1/2/3`). |
-| `internal/placement` | Implemented, tested | Cost-minimizing batch placement: real layer bytes, nanoseconds (`BytesToNs`), byte-capacity eviction pricing, demand/free admission, per-host in-flight dedup, deterministic ordering. Golden scenarios + rapid properties. |
+| `internal/placement` | Implemented, tested | Cost-minimizing batch placement: real layer bytes, nanoseconds (`BytesToNs`), byte-capacity eviction pricing, demand/free admission, per-host in-flight dedup, deterministic ordering, interned bitset hot path with reusable scratch. `Explain` returns the chosen host, cost breakdown and why each candidate host lost. Golden scenarios + rapid properties + zero-allocation gate. |
 | `internal/eviction` | Implemented, tested | Byte-capacity LRU with pinning, ancestor-aware LRU, overflow-safe value density `live_descendants × refetch_ns / bytes`. |
 | `internal/policy` | Implemented, tested | Pure, fit-aware baselines: least-loaded, random (seeded, pure), round-robin, locality. |
 | `internal/slowdown` | Implemented, tested | Per-stage factor table with deterministic `String()`. Defaults are placeholders, not measurements. |
@@ -58,11 +58,23 @@ order := eviction.ComputeEvictionOrder(layers)
 // Lowest value first: live_descendants * refetch_ns / bytes.
 ```
 
+Decision trace for one sandbox (chosen host, cost breakdown and why every candidate lost):
+
+```go
+decision, err := placer.Explain(view, batch, 4)
+fmt.Print(decision)
+```
+
+```bash
+go run ./cmd/cambium-explain -trace internal/trace/testdata/golden/trace-small.json -sandbox 4
+go run ./cmd/cambium-explain -seed 1 -fanout 2 -depth 2 -sandbox 4 -json
+```
+
 > The core packages live under `internal/` while the interfaces stabilize, so they are not importable from another module yet.
 
 ## Performance claims
 
-There are no published performance numbers. Every number that appears in this repository in the future must resolve to a row in [`bench/ledger.jsonl`](bench/) produced by a script in `bench/`; the ledger is empty today. In particular, no zero-allocation claim is made: allocation costs will be asserted with `testing.AllocsPerRun` only when the interned-bitset hot path lands (CB-P2-01).
+Every performance number in this repository resolves to a row in [`bench/ledger.jsonl`](bench/) with raw output under `bench/raw/`. The placement hot path is gated by `testing.AllocsPerRun` (zero allocations after warm-up) and benchmarked against the committed map-based baseline; see the ledger rows `place-32x100-baseline` and `place-32x100-interned`.
 
 ## Design and tracking
 
