@@ -228,6 +228,19 @@
       ]
     },
     {
+      "id": "CB-P3-05",
+      "title": "Throttled peer transfer with token bucket and holder-then-origin retry",
+      "status": "done",
+      "gate": "G3",
+      "deps": [
+        "CB-P3-04"
+      ],
+      "evidence": [
+        "internal/transfer/transfer.go",
+        "internal/transfer/transfer_test.go"
+      ]
+    },
+    {
       "id": "CB-P6-01",
       "title": "Ledger-backed claims validator",
       "status": "done",
