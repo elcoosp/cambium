@@ -72,7 +72,7 @@ kill still apply.
 |---|---|---|
 | Structured logging, no hot-path logging | Checked | Library packages import no logger; `cmd/cambiumd` is the only `log/slog` user and logs two startup lines with `slog.NewJSONHandler` (`cmd/cambiumd/main.go:59`). |
 | No secrets logged | Checked | Logged fields are socket path, UID, listen address; executor env values are never included in logs or errors. |
-| `govulncheck` runs in CI with pinned tool versions | Checked | `.github/workflows/ci.yml` pins Go 1.27.5, golangci-lint `v2.8.0`, and `golang.org/x/vuln/cmd/govulncheck@v1.11.0`. |
+| `govulncheck` runs in CI with pinned tool versions | Checked | `.github/workflows/ci.yml` pins Go 1.27.5, golangci-lint `v2.16.0`, and `golang.org/x/vuln/cmd/govulncheck@v1.11.0`. |
 
 ## Scope and non-goals
 
