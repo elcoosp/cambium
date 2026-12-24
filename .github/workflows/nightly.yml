@@ -1,0 +1,26 @@
+name: nightly
+on:
+  schedule:
+    - cron: '17 3 * * *'
+  workflow_dispatch:
+concurrency: { group: nightly-fuzz, cancel-in-progress: false }
+permissions: { contents: read }
+jobs:
+  fuzz:
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { pkg: ./internal/trace, target: FuzzParseTrace }
+          - { pkg: ./internal/slowdown, target: FuzzLoadDocument }
+          - { pkg: ./internal/layerstore, target: FuzzParseDigest }
+          - { pkg: ./internal/controller, target: FuzzClusterFromProto }
+          - { pkg: ./internal/admission, target: FuzzAdmit }
+          - { pkg: ./internal/placement, target: FuzzExplain }
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with: { go-version: '1.27.5', cache: true }
+      - run: go test -run=^$ -fuzz=^${{ matrix.target }}$ -fuzztime=10m ${{ matrix.pkg }}

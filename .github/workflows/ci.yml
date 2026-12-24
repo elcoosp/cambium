@@ -16,7 +16,8 @@ jobs:
       - uses: golangci/golangci-lint-action@v8
         with: { version: v2.8.0 }
       - run: go test -race -count=2 ./...
-      - run: go test -run=Fuzz -fuzztime=60s ./... || true  # short smoke; nightly runs long
+      - run: go test -run=^Fuzz ./...  # fuzz seed corpora, fast
+      - run: go test -run=^$ -fuzz=^FuzzParseTrace$ -fuzztime=10s ./internal/trace  # short smoke; nightly.yml runs every target for 10m
       - run: go run golang.org/x/vuln/cmd/govulncheck@v1.11.0 ./...
       - run: go run ./tools/claims
   eval-smoke:

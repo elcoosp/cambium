@@ -394,6 +394,25 @@
       ]
     },
     {
+      "id": "CB-P5-03",
+      "title": "Fuzz every decoder, commit seed corpora, add nightly 10-minute fuzz workflow",
+      "status": "done",
+      "gate": "G5",
+      "deps": [
+        "CB-P5-02"
+      ],
+      "evidence": [
+        "internal/trace/trace_test.go",
+        "internal/slowdown/document_fuzz_test.go",
+        "internal/layerstore/layerstore_fuzz_test.go",
+        "internal/controller/security_test.go",
+        "internal/admission/admission_fuzz_test.go",
+        "internal/placement/explain_fuzz_test.go",
+        ".github/workflows/nightly.yml",
+        ".github/workflows/ci.yml"
+      ]
+    },
+    {
       "id": "CB-P6-01",
       "title": "Ledger-backed claims validator",
       "status": "done",
