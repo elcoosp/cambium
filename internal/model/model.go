@@ -1,3 +1,4 @@
+// Package model defines the core Cambium data types.
 package model
 
 // SandboxID identifies a sandbox instance.
@@ -27,11 +28,14 @@ type Sandbox struct {
 
 // Host represents a compute host with resources and link bandwidth.
 type Host struct {
-	ID        uint32
-	Free      Resources
-	Running   int
-	Cached    map[LayerID]struct{}
-	LinkBytes int64 // bytes per second
+	ID         uint32
+	Capacity   Resources
+	Free       Resources
+	Running    int
+	Cached     map[LayerID]struct{}
+	Pinned     map[LayerID]struct{}
+	LinkBytes  int64  // bytes per second
+	CacheBytes uint64 // layer cache capacity in bytes
 }
 
 // Cluster is the collection of hosts and their layers.
@@ -47,6 +51,14 @@ type Reason struct {
 	EvictionNs   int64
 }
 
+// Total returns the total cost of the decision in nanoseconds.
+func (r Reason) Total() int64 {
+	return r.TransferNs + r.ContentionNs + r.EvictionNs
+}
+
+// UnassignedHost is the Host value of an Assignment that could not be admitted.
+const UnassignedHost uint32 = ^uint32(0)
+
 // Assignment assigns a sandbox to a host.
 type Assignment struct {
 	Sandbox SandboxID
@@ -60,96 +72,133 @@ type Policy interface {
 	Place(view *Cluster, batch []Sandbox, out []Assignment) []Assignment
 }
 
-// internTable maps LayerID to dense uint32 indices for bitset operations.
-type internTable struct {
-	// idx maps LayerID -> index; -1 if not yet interned.
-	idx map[LayerID]int
-	// interned[index] -> LayerID
+// InternTable maps LayerIDs to dense uint32 indices for bitset operations.
+// It retains its backing storage across Reset calls. It is not safe for
+// concurrent use.
+type InternTable struct {
+	// idx maps LayerID -> dense index.
+	idx map[LayerID]uint32
+	// layers[index] -> LayerID.
 	layers []LayerID
 }
 
-// newInternTable creates an empty intern table.
-func newInternTable() *internTable {
-	return &internTable{
-		idx:    make(map[LayerID]int),
-		layers: []LayerID{},
-	}
+// NewInternTable creates an empty intern table.
+func NewInternTable() *InternTable {
+	return &InternTable{idx: make(map[LayerID]uint32)}
 }
 
-// intern interns a LayerID, returning its dense index. If already interned,
+// Intern interns a LayerID, returning its dense index. If already interned,
 // returns the existing index.
-func (it *internTable) intern(id LayerID) int {
+func (it *InternTable) Intern(id LayerID) uint32 {
 	if i, ok := it.idx[id]; ok {
 		return i
 	}
-	it.idx[id] = len(it.layers)
+	i := uint32(len(it.layers)) //nolint:gosec // intern tables stay far below 2^32 entries
+	it.idx[id] = i
 	it.layers = append(it.layers, id)
-	return len(it.layers) - 1
+	return i
 }
 
-// lookup returns the LayerID for a given dense index.
-func (it *internTable) lookup(i int) (LayerID, bool) {
-	if i < 0 || i >= len(it.layers) {
+// Index returns the dense index of an already interned LayerID.
+func (it *InternTable) Index(id LayerID) (uint32, bool) {
+	i, ok := it.idx[id]
+	return i, ok
+}
+
+// Lookup returns the LayerID for a given dense index.
+func (it *InternTable) Lookup(i uint32) (LayerID, bool) {
+	if uint64(i) >= uint64(len(it.layers)) {
 		return LayerID{}, false
 	}
 	return it.layers[i], true
 }
 
-// missingBytes returns the number of bytes missing on a host given its cached layers
-// and the layers needed by a sandbox.
-func missingBytes(hostCached map[LayerID]struct{}, sandboxLayers []Layer) int64 {
-	// Build a set of host's cached layers for quick lookup.
-	cachedSet := make(map[LayerID]struct{}, len(hostCached))
-	for lid := range hostCached {
-		cachedSet[lid] = struct{}{}
+// Len returns the number of interned layers.
+func (it *InternTable) Len() int {
+	return len(it.layers)
+}
+
+// Reset clears the table while retaining its backing storage.
+func (it *InternTable) Reset() {
+	clear(it.idx)
+	it.layers = it.layers[:0]
+}
+
+// RunningSandbox records a sandbox committed to a host.
+type RunningSandbox struct {
+	Sandbox Sandbox
+	Host    uint32
+}
+
+// AcceptedResult is a sandbox result reported by an executor under an epoch.
+type AcceptedResult struct {
+	Sandbox SandboxID
+	Epoch   uint64
+}
+
+// InvariantError describes a violated invariant.
+type InvariantError struct {
+	Invariant string
+	Host      uint32
+	Sandbox   SandboxID
+	Detail    string
+}
+
+func (e *InvariantError) Error() string {
+	if e.Detail != "" {
+		return e.Invariant + ": " + e.Detail
 	}
-	// For each layer in the sandbox, check if it's missing on the host.
-	var total int64
-	for _, sl := range sandboxLayers {
-		if _, ok := cachedSet[sl.ID]; !ok {
-			total += sl.Bytes
+	return e.Invariant + " violated"
+}
+
+// ValidateInvariant1 checks that committed resources of running sandboxes never
+// exceed any host's capacity (CPU and RAM).
+func ValidateInvariant1(hosts []Host, running []RunningSandbox) error {
+	committed := make(map[uint32]Resources, len(hosts))
+	for _, rs := range running {
+		c := committed[rs.Host]
+		c.MilliCPU += rs.Sandbox.Demand.MilliCPU
+		c.MemBytes += rs.Sandbox.Demand.MemBytes
+		committed[rs.Host] = c
+	}
+	for _, h := range hosts {
+		c := committed[h.ID]
+		if h.Capacity.MilliCPU > 0 && c.MilliCPU > h.Capacity.MilliCPU {
+			return &InvariantError{Invariant: "I1", Host: h.ID, Detail: "committed CPU exceeds capacity"}
+		}
+		if h.Capacity.MemBytes > 0 && c.MemBytes > h.Capacity.MemBytes {
+			return &InvariantError{Invariant: "I1", Host: h.ID, Detail: "committed memory exceeds capacity"}
 		}
 	}
-	return total
+	return nil
 }
 
-// emptyCluster returns a cluster with no hosts and no layers.
-func emptyCluster() *Cluster {
-	return &Cluster{
-		Hosts:  []Host{},
-		Layers: make(map[LayerID]Layer),
-	}
-}
-
-// validateInvariant1 checks that committed resources never exceed host capacity.
-func validateInvariant1(cluster *Cluster) bool {
-	for _, h := range cluster.Hosts {
-		// For now, just check running sandboxes don't exceed a threshold
-		if h.Running > 10 {
-			return false
+// ValidateInvariant2 checks that a running sandbox has every layer resident and
+// pinned on its host.
+func ValidateInvariant2(host Host, sb Sandbox) error {
+	for _, lid := range sb.Layers {
+		if _, ok := host.Cached[lid]; !ok {
+			return &InvariantError{Invariant: "I2", Host: host.ID, Sandbox: sb.ID, Detail: "layer not resident"}
+		}
+		if _, ok := host.Pinned[lid]; !ok {
+			return &InvariantError{Invariant: "I2", Host: host.ID, Sandbox: sb.ID, Detail: "layer not pinned"}
 		}
 	}
-	return true
+	return nil
 }
 
-// validateInvariant2 checks that a running sandbox has all its layers present and pinned.
-func validateInvariant2(sandbox *Sandbox, cluster *Cluster) bool {
-	// Check all layers are present on some host
-	for _, lid := range sandbox.Layers {
-		if _, ok := cluster.Layers[lid]; !ok {
-			return false
+// ValidateInvariant3 checks that a sandbox has at most one accepted result and
+// that it was produced under the current epoch.
+func ValidateInvariant3(results map[SandboxID][]AcceptedResult, currentEpoch uint64) error {
+	for sb, list := range results {
+		if len(list) > 1 {
+			return &InvariantError{Invariant: "I3", Sandbox: sb, Detail: "more than one accepted result"}
+		}
+		for _, r := range list {
+			if r.Epoch != currentEpoch {
+				return &InvariantError{Invariant: "I3", Sandbox: sb, Detail: "stale epoch result accepted"}
+			}
 		}
 	}
-	return true
-}
-
-// validateInvariant3 checks that a sandbox has at most one accepted result, from the current epoch.
-func validateInvariant3() bool {
-	// Placeholder - implemented in test
-	return true
-}
-
-// initModel initializes the model with default values.
-func initModel() *Cluster {
-	return emptyCluster()
+	return nil
 }

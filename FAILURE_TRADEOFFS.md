@@ -1,56 +1,36 @@
 # Failure Trade-offs
 
-## Where Cambium Loses
+> **Status: hypotheses, not results.** No sweep has been run yet (the sweep runner lands in CB-P1-04). Everything below is a prediction to be tested and replaced with measured losing regions; nothing here is evidence that Cambium wins anywhere.
 
-This document describes the regions where Cambium's performance is inferior to baselines, and the fundamental reasons why.
+## Predicted regions where Cambium may lose
 
-### 1. High Contention Regions
+### 1. High contention regions
 
-When many sandboxes compete for the same resources on a limited number of hosts:
+When many sandboxes compete for the same hosts, a greedy cost minimizer that prices contention can spread work more than a simple least-loaded policy, paying extra transfers. The contention term is `slowdown_factor × co-resident sandboxes` (nanoseconds), evaluated against transfer and eviction costs.
 
-- **Baseline performance**: Round-robin and least-loaded policies spread sandboxes evenly, minimizing contention per host.
-- **Cambium's weakness**: The cost-based placer evaluates contention as slowdown × (running + assigned + 1). In high-density scenarios, the contention term grows superlinearly, making the placer avoid loading already-strained hosts.
+**Prediction**: if the slowdown factor is overestimated, Cambium will over-spread relative to least-loaded. To be measured by sweeping slowdown values.
 
-**Why this happens**: The cost model correctly identifies that contention increases slowdown, but in extremely crowded environments, even the "best" host has high contention. Cambium's greedy placement may reject hosts with moderate contention in favor of waiting for a better host, causing delays.
+### 2. Small cache, high fan-out
 
-**Mitigation**: Phase 2 local search (not yet implemented) could move sandboxes from over-loaded hosts.
+With a tiny host cache, most layers must be fetched regardless of host choice, while stacking siblings pays contention. The eviction term prices the bytes that must be evicted to fit a new layer into `Host.CacheBytes`.
 
-### 2. Small Cache, High Fan-out
+**Prediction**: the advantage of locality-aware placement shrinks as `CacheBytes` falls relative to sibling working-set size. To be measured by sweeping cache size.
 
-When the layer cache is small relative to the total layer set across all sandboxes:
+### 3. Cold start
 
-- **Baseline performance**: Pure locality policies keep all layers on fewer hosts, maximizing hit rate.
-- **Cambium's weakness**: Cambium's placer balances between transfer cost (favoring locality) and contention (favoring spreading). When cache size is very small, the transfer savings from locality are outweighed by the contention cost of stacking sandboxes on the same hosts.
+With no cached layers anywhere, every host pays the full transfer, so the placement policy has little to choose between hosts beyond contention. This is inherent to content-addressed state.
 
-**Why this happens**: The cost model computes `transfer = bytes_missing / link_speed`. When cache is tiny, most layers are "missing" on any host, making the transfer cost high for locality-based placement. But stacking too many sandboxes on one host increases contention.
+### 4. Admission and backpressure
 
-**Trade-off**: Cambium intentionally chooses a middle ground - not pure locality, not pure spreading. The optimal point depends on the specific workload characteristics.
+A host with insufficient free CPU/RAM is never selected; the sandbox is returned as `model.UnassignedHost`. Under tight capacity, the policy has no queueing decision yet (admission queue with deadlines is CB-P2-04), so a greedy pass can leave a sandbox unassigned while a different first-fit ordering would have admitted it.
 
-### 3. Cold-start Transfer Cost
+## Predicted advantages (also untested)
 
-For the very first execution of a sandbox (no layers cached anywhere):
+- **Lineage-aware eviction**: keeping ancestors pinned while a live descendant needs them should reduce refetch cost compared with plain LRU; the ancestor-LRU implementation exists and is property-tested for I5, but the slowdown/cache benefit is unmeasured.
+- **Determinism**: placement is pure and deterministic; the simulator determinism gate (I4) is not yet implemented.
 
-- **Baseline performance**: All policies have similar performance since there's no cached layers to exploit.
-- **Cambium's weakness**: The placer's cost model includes transfer cost, but without any pre-existing cache, the transfer term is maximized for all hosts.
+## Measured losing regions
 
-**Why this happens**: This is a fundamental limitation of any content-addressed system - the first sandbox to run a new base layer pays the full transfer cost. Cambium's design doesn't attempt to optimize for this case since it's inherent to the model.
+The machine-generated table lives in [`docs/figures/losing-regions.md`](docs/figures/losing-regions.md) and is regenerated by `make eval` from `bench/raw/sweep.ndjson`. In the current 30-seed grid (fan-out 2–16, depth 1–2, link 10 MB/s vs 1 GB/s, cache 1 MiB vs 64 MiB) no configuration was detected where Cambium's mean total cost exceeds the best baseline. That is a statement about this synthetic grid and shared cost evaluator only; it is not a claim of superiority on real workloads.
 
-### 4. Network-Limited Environments
-
-When the peer transfer link speed is very low compared to compute speed:
-
-- **Baseline performance**: Policies that minimize transfers (locality) perform better.
-- **Cambium's weakness**: Cambium's cost model always includes transfer cost, but when links are extremely slow, the optimal placement strategy shifts toward pure locality. Cambium's balanced approach may not always make the optimal choice.
-
-**Trade-off**: Cambium's design philosophy is to price both transfer and contention honestly, rather than tuning to win on any single metric. The "region where this loses" is explicitly identified in evaluation.
-
-## Where Cambium Wins
-
-- **Medium contention, medium cache**: The cost-based placer correctly balances transfer and contention, outperforming pure strategies.
-- **Lineage-aware eviction**: Ancestor-aware LRU prevents evicting ancestors before descendants, reducing refetch costs.
-- **Deterministic simulation**: Same seed produces identical event logs, enabling reproducible benchmarks.
-- **Zero-allocation decisions**: After warm-up, policy decisions have zero allocations per decision.
-
-## Conclusion
-
-Cambium intentionally trades off optimality in extreme regions to achieve balanced performance across realistic workloads. The evaluation (30 seeds across fan-out, depth, link speed, cache size) should confirm these trade-offs and identify the exact regions Cambium underperforms.
+A claim stays in this document only if a ledger entry in `bench/ledger.jsonl` backs it.

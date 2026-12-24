@@ -1,0 +1,13 @@
+{
+  "version": 1,
+  "commit": "2982c70",
+  "go": "go1.27.5",
+  "hardware": "Apple M4 (darwin/arm64/10cpu)",
+  "cmd": "go run ./tools/calibrate -mode full",
+  "raw_path": "bench/raw/slowdown_2982c70.txt",
+  "stages": {
+    "compile": 288,
+    "git": 209,
+    "test": 231
+  }
+}

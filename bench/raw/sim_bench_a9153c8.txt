@@ -1,0 +1,7 @@
+goos: darwin
+goarch: arm64
+pkg: github.com/elcoosp/cambium/internal/sim
+cpu: Apple M4
+BenchmarkClockRun-10    	       5	  37542467 ns/op	   2663650 events/s
+PASS
+ok  	github.com/elcoosp/cambium/internal/sim	0.428s

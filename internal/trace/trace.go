@@ -1,173 +1,292 @@
+// Package trace implements version 1 traces: schema, parser and lineage generator.
 package trace
 
 import (
+	"bytes"
+	"crypto/sha256"
+	"encoding/hex"
+	"encoding/json"
+	"errors"
+	"fmt"
+	"io"
 	"math/rand"
 	"sort"
 )
 
-// Trace represents a complete execution trace with events and sandboxes.
+// Version is the only trace schema version this package accepts.
+const Version = 1
+
+// Layer is a content-addressed layer in a trace.
+type Layer struct {
+	ID    string `json:"id"`
+	Bytes int64  `json:"bytes"`
+}
+
+// Demand is the resource demand of a sandbox.
+type Demand struct {
+	MilliCPU int64 `json:"milli_cpu"`
+	MemBytes int64 `json:"mem_bytes"`
+}
+
+// Sandbox is one node of the fork tree. Layers includes all inherited parent
+// layers followed by the sandbox's private delta layers.
+type Sandbox struct {
+	ID        uint64  `json:"id"`
+	Parent    uint64  `json:"parent"`
+	Layers    []Layer `json:"layers"`
+	Demand    Demand  `json:"demand"`
+	CreatedNs int64   `json:"created_ns"`
+}
+
+// Trace is a versioned fork-tree workload trace.
 type Trace struct {
-	// ID uniquely identifies this trace.
-	ID string
-	// Sandboxes is the list of sandboxes in the trace.
-	Sandboxes []SandboxInfo
-	// Events is the sequence of simulated events.
-	Events []EventInfo
+	Version   int       `json:"version"`
+	ID        string    `json:"id"`
+	Seed      int64     `json:"seed"`
+	Fanout    int       `json:"fanout"`
+	Depth     int       `json:"depth"`
+	Sandboxes []Sandbox `json:"sandboxes"`
 }
 
-// SandboxInfo describes a sandbox's state in the trace.
-type SandboxInfo struct {
-	// ID is the sandbox identifier.
-	ID uint64
-	// Parent is the parent sandbox ID.
-	Parent uint64
-	// Layers are the layers associated with this sandbox.
-	Layers []string // layer hashes as hex strings
-	// Demand is the resource demand.
-	Demand Resources
+// Config controls the synthetic lineage generator.
+type Config struct {
+	Seed           int64
+	Fanout         int   // maximum children per sandbox
+	Depth          int   // fork generations
+	BaseLayers     int   // root layers
+	BaseLayerBytes int64 // bytes per root layer
+	PrivateMin     int   // minimum private delta layers per child
+	PrivateMax     int   // maximum private delta layers per child
+	PrivateBytes   int64 // upper bound for a private layer size
+	CPUMilli       int64
+	MemBytes       int64
+	CreateNs       int64 // virtual time between creations
 }
 
-// Resources for a sandbox.
-type Resources struct {
-	MilliCPU int64
-	MemBytes int64
-}
-
-// EventInfo describes a single event in the trace.
-type EventInfo struct {
-	// Type of the event.
-	Type string
-	// SandboxID the sandbox involved.
-	SandboxID uint64
-	// Timestamp when the event occurs.
-	Timestamp int64
-	// Payload additional event data.
-	Payload interface{}
-}
-
-// Generator generates synthetic fork-tree traces.
-type Generator struct {
-	// rng is the random number generator (seeded for reproducibility).
-	rng *rand.Rand
-	// Fanout controls the branching factor.
-	fanout int
-	// Depth controls the tree depth.
-	depth int
-	// SandboxesPerLevel controls how many sandboxes per level.
-	spl int
-}
-
-// NewGenerator creates a new trace generator with the given seed.
-func NewGenerator(seed int64, fanout, depth, spl int) *Generator {
-	return &Generator{
-		rng:    rand.New(rand.NewSource(seed)),
-		fanout: fanout,
-		depth:  depth,
-		spl:    spl,
+// DefaultConfig returns a small deterministic workload configuration.
+func DefaultConfig(seed int64, fanout, depth int) Config {
+	return Config{
+		Seed:           seed,
+		Fanout:         fanout,
+		Depth:          depth,
+		BaseLayers:     2,
+		BaseLayerBytes: 4096,
+		PrivateMin:     1,
+		PrivateMax:     3,
+		PrivateBytes:   2048,
+		CPUMilli:       100,
+		MemBytes:       1 << 20,
+		CreateNs:       1,
 	}
 }
 
-// generateHash generates a deterministic hex hash from a source string.
-func generateHash(src string) string {
-	h := make([]byte, 32)
-	for i := range h {
-		h[i] = byte(src[i%len(src)])
+// Generate produces a deterministic fork tree. Each child inherits every layer
+// of its parent and adds its own private delta layers with real SHA-256 content
+// identifiers derived from the seed.
+func Generate(cfg Config) *Trace {
+	if cfg.Fanout < 1 {
+		cfg.Fanout = 1
 	}
-	return toHex(h)
-}
-
-// Generate creates a synthetic fork-tree trace.
-func (g *Generator) Generate() *Trace {
+	if cfg.Depth < 0 {
+		cfg.Depth = 0
+	}
+	if cfg.PrivateMax < cfg.PrivateMin {
+		cfg.PrivateMax = cfg.PrivateMin
+	}
+	rng := rand.New(rand.NewSource(cfg.Seed)) //nolint:gosec // deterministic trace generation
 	t := &Trace{
-		ID:        generateID(g.rng),
-		Sandboxes: []SandboxInfo{},
-		Events:    []EventInfo{},
+		Version: Version,
+		ID:      fmt.Sprintf("trace-%016x", cfg.Seed),
+		Seed:    cfg.Seed,
+		Fanout:  cfg.Fanout,
+		Depth:   cfg.Depth,
 	}
 
-	// Generate fork tree
-	var sandboxes []SandboxInfo
-	// Root sandbox
-	root := SandboxInfo{
-		ID:     0,
-		Parent: ^uint64(0), // no parent
-		Layers: []string{generateHash("root")},
-		Demand: Resources{MilliCPU: 100, MemBytes: 1024},
+	idSeq := uint64(0)
+	nextID := func() uint64 {
+		idSeq++
+		return idSeq
 	}
-	sandboxes = append(sandboxes, root)
+
+	root := Sandbox{ID: nextID(), Parent: 0, Demand: Demand{MilliCPU: cfg.CPUMilli, MemBytes: cfg.MemBytes}}
+	for i := 0; i < cfg.BaseLayers; i++ {
+		root.Layers = append(root.Layers, Layer{
+			ID:    contentID(cfg.Seed, "root", int64(i)),
+			Bytes: cfg.BaseLayerBytes,
+		})
+	}
 	t.Sandboxes = append(t.Sandboxes, root)
 
-	// Generate child sandboxes
-	currentLevel := []SandboxInfo{root}
-	for level := 1; level <= g.depth; level++ {
-		var nextLevel []SandboxInfo
-		for _, parent := range currentLevel {
-			for i := 0; i < g.fanout; i++ {
-				childID := uint64(len(sandboxes))
-				childHash := generateHash("child") + "-" + generateHash(string(rune('a'+i)))
-				child := SandboxInfo{
-					ID:     childID,
-					Parent: parent.ID,
-					Layers: []string{childHash},
-					Demand: Resources{MilliCPU: 100, MemBytes: 1024},
+	level := []Sandbox{root}
+	created := int64(0)
+	for d := 0; d < cfg.Depth; d++ {
+		var next []Sandbox
+		for _, parent := range level {
+			children := rng.Intn(cfg.Fanout) + 1
+			for c := 0; c < children; c++ {
+				created += cfg.CreateNs
+				child := Sandbox{
+					ID:        nextID(),
+					Parent:    parent.ID,
+					Demand:    Demand{MilliCPU: cfg.CPUMilli, MemBytes: cfg.MemBytes},
+					CreatedNs: created,
 				}
-				sandboxes = append(sandboxes, child)
-				nextLevel = append(nextLevel, child)
-
-				// Add events
-				t.Events = append(t.Events, EventInfo{
-					Type:      "fork",
-					SandboxID: child.ID,
-					Timestamp: int64(level),
-					Payload: map[string]int{
-						"fanout_index": i,
-					},
-				})
+				// Inheritance: the child starts with every parent layer.
+				child.Layers = append(child.Layers, parent.Layers...)
+				priv := cfg.PrivateMin
+				if cfg.PrivateMax > cfg.PrivateMin {
+					priv += rng.Intn(cfg.PrivateMax - cfg.PrivateMin + 1)
+				}
+				for p := 0; p < priv; p++ {
+					sz := cfg.PrivateBytes
+					if cfg.PrivateBytes > 1 {
+						sz = rng.Int63n(cfg.PrivateBytes) + 1
+					}
+					child.Layers = append(child.Layers, Layer{
+						ID:    contentID(cfg.Seed, fmt.Sprintf("sandbox-%d", child.ID), int64(p)),
+						Bytes: sz,
+					})
+				}
+				next = append(next, child)
+				t.Sandboxes = append(t.Sandboxes, child)
 			}
 		}
-		currentLevel = nextLevel
-		t.Sandboxes = append(t.Sandboxes, nextLevel...)
+		level = next
 	}
-
-	// Sort sandboxes by ID for deterministic output
-	sort.Slice(t.Sandboxes, func(i, j int) bool {
-		return t.Sandboxes[i].ID < t.Sandboxes[j].ID
-	})
-
 	return t
 }
 
-// generateID creates a deterministic trace ID.
-func generateID(rng *rand.Rand) string {
-	// Use a simple deterministic approach based on the seed
-	// In a real implementation, this would use proper randomness
-	return "trace-" + randSource(rng)
+// contentID derives a real SHA-256 content identifier from synthetic content.
+func contentID(seed int64, scope string, index int64) string {
+	h := sha256.New()
+	_, _ = fmt.Fprintf(h, "cambium-trace-v1|%d|%s|%d", seed, scope, index)
+	return hex.EncodeToString(h.Sum(nil))
 }
 
-// randSource generates a random source string.
-func randSource(rng *rand.Rand) string {
-	return "seed"
-}
-
-// FanoutDistribution returns the distribution of fan-out values generated.
-// This is used for fuzzing and distribution tests.
-func FanoutDistribution(g *Generator, numSamples int) map[int]int {
-	dist := make(map[int]int)
-	for i := 0; i < numSamples; i++ {
-		t := g.Generate()
-		// Count the total number of sandboxes as a proxy for fan-out effect
-		dist[len(t.Sandboxes)]++
+// Encode writes the canonical JSON encoding of the trace with a trailing newline.
+func Encode(t *Trace) ([]byte, error) {
+	var buf bytes.Buffer
+	enc := json.NewEncoder(&buf)
+	enc.SetEscapeHTML(false)
+	if err := enc.Encode(t); err != nil {
+		return nil, err
 	}
-	return dist
+	return buf.Bytes(), nil
 }
 
-// toHex converts a byte slice to a hex string.
-func toHex(b []byte) string {
-	h := make([]byte, len(b)*2)
-	for i, v := range b {
-		h[2*i] = hexTable[v>>4]
-		h[2*i+1] = hexTable[v&0x0f]
+// ValidationError describes an invalid trace field.
+type ValidationError struct {
+	Field   string
+	Message string
+}
+
+func (e *ValidationError) Error() string {
+	return fmt.Sprintf("trace: invalid %s: %s", e.Field, e.Message)
+}
+
+// ErrTrailingData is returned when a trace has extra content after the JSON object.
+var ErrTrailingData = errors.New("trace: trailing data after JSON object")
+
+// Parse decodes and validates a version 1 trace. Unknown fields are rejected.
+func Parse(r io.Reader) (*Trace, error) {
+	dec := json.NewDecoder(r)
+	dec.DisallowUnknownFields()
+	var t Trace
+	if err := dec.Decode(&t); err != nil {
+		return nil, fmt.Errorf("trace: decode: %w", err)
 	}
-	return string(h)
+	var extra any
+	if err := dec.Decode(&extra); err != io.EOF {
+		if err == nil {
+			return nil, ErrTrailingData
+		}
+		return nil, fmt.Errorf("trace: trailing data: %w", err)
+	}
+	if err := Validate(&t); err != nil {
+		return nil, err
+	}
+	return &t, nil
 }
 
-var hexTable = "0123456789abcdef"
+// Validate checks schema invariants: version, IDs, parent links, layer digests
+// and sizes.
+func Validate(t *Trace) error {
+	if t == nil {
+		return &ValidationError{Field: "trace", Message: "nil trace"}
+	}
+	if t.Version != Version {
+		return &ValidationError{Field: "version", Message: fmt.Sprintf("unsupported version %d", t.Version)}
+	}
+	if t.ID == "" {
+		return &ValidationError{Field: "id", Message: "empty trace id"}
+	}
+	if len(t.Sandboxes) == 0 {
+		return &ValidationError{Field: "sandboxes", Message: "trace has no sandboxes"}
+	}
+	seen := make(map[uint64]struct{}, len(t.Sandboxes))
+	for i, sb := range t.Sandboxes {
+		if sb.ID == 0 {
+			return &ValidationError{Field: fmt.Sprintf("sandboxes[%d].id", i), Message: "zero id"}
+		}
+		if _, dup := seen[sb.ID]; dup {
+			return &ValidationError{Field: fmt.Sprintf("sandboxes[%d].id", i), Message: fmt.Sprintf("duplicate id %d", sb.ID)}
+		}
+		if i > 0 && sb.Parent == 0 {
+			return &ValidationError{Field: fmt.Sprintf("sandboxes[%d].parent", i), Message: "non-root sandbox has parent 0"}
+		}
+		if sb.Parent != 0 {
+			if _, ok := seen[sb.Parent]; !ok {
+				return &ValidationError{Field: fmt.Sprintf("sandboxes[%d].parent", i), Message: fmt.Sprintf("parent %d not defined before child", sb.Parent)}
+			}
+		}
+		if sb.Demand.MilliCPU < 0 || sb.Demand.MemBytes < 0 {
+			return &ValidationError{Field: fmt.Sprintf("sandboxes[%d].demand", i), Message: "negative demand"}
+		}
+		if sb.CreatedNs < 0 {
+			return &ValidationError{Field: fmt.Sprintf("sandboxes[%d].created_ns", i), Message: "negative creation time"}
+		}
+		for j, lid := range sb.Layers {
+			if len(lid.ID) != sha256.Size*2 {
+				return &ValidationError{Field: fmt.Sprintf("sandboxes[%d].layers[%d].id", i, j), Message: "layer id must be 64 hex characters"}
+			}
+			if _, err := hex.DecodeString(lid.ID); err != nil {
+				return &ValidationError{Field: fmt.Sprintf("sandboxes[%d].layers[%d].id", i, j), Message: "layer id is not hex"}
+			}
+			if lid.Bytes <= 0 {
+				return &ValidationError{Field: fmt.Sprintf("sandboxes[%d].layers[%d].bytes", i, j), Message: "layer bytes must be positive"}
+			}
+		}
+		seen[sb.ID] = struct{}{}
+	}
+	return nil
+}
+
+// FanoutHistogram returns the number of children per parent, keyed by parent ID.
+func FanoutHistogram(t *Trace) map[uint64]int {
+	out := make(map[uint64]int, len(t.Sandboxes))
+	for _, sb := range t.Sandboxes {
+		if sb.Parent != 0 {
+			out[sb.Parent]++
+		}
+	}
+	return out
+}
+
+// InheritedFrom reports whether child inherits every layer of parent.
+func InheritedFrom(child, parent Sandbox) bool {
+	have := make(map[string]struct{}, len(child.Layers))
+	for _, l := range child.Layers {
+		have[l.ID] = struct{}{}
+	}
+	for _, l := range parent.Layers {
+		if _, ok := have[l.ID]; !ok {
+			return false
+		}
+	}
+	return true
+}
+
+// SortLayers orders layers by ID for canonical comparison.
+func SortLayers(layers []Layer) {
+	sort.Slice(layers, func(i, j int) bool { return layers[i].ID < layers[j].ID })
+}

@@ -1,0 +1,26 @@
+goos: darwin
+goarch: arm64
+pkg: github.com/elcoosp/cambium/internal/placement
+cpu: Apple M4
+BenchmarkPlace32x100-10    	     100	  14777339 ns/op	10355674 B/op	   29081 allocs/op
+BenchmarkPlace32x100-10    	     100	  17454560 ns/op	10355662 B/op	   29082 allocs/op
+BenchmarkPlace32x100-10    	     100	  27090904 ns/op	10355378 B/op	   29080 allocs/op
+BenchmarkPlace32x100-10    	     100	  39502892 ns/op	10355376 B/op	   29080 allocs/op
+BenchmarkPlace32x100-10    	     100	  24079870 ns/op	10355358 B/op	   29080 allocs/op
+BenchmarkPlace32x100-10    	     100	  28512243 ns/op	10355336 B/op	   29079 allocs/op
+BenchmarkPlace32x100-10    	      64	  28347809 ns/op	10355330 B/op	   29079 allocs/op
+BenchmarkPlace32x100-10    	     100	  21336117 ns/op	10355333 B/op	   29079 allocs/op
+BenchmarkPlace32x100-10    	     100	  26342341 ns/op	10355405 B/op	   29080 allocs/op
+BenchmarkPlace32x100-10    	      34	  34526458 ns/op	10355386 B/op	   29080 allocs/op
+BenchmarkPlaceSmall-10     	   49860	     44526 ns/op	    6112 B/op	      62 allocs/op
+BenchmarkPlaceSmall-10     	   40921	     41384 ns/op	    6112 B/op	      62 allocs/op
+BenchmarkPlaceSmall-10     	   67245	     21291 ns/op	    6112 B/op	      62 allocs/op
+BenchmarkPlaceSmall-10     	   43281	     29413 ns/op	    6112 B/op	      62 allocs/op
+BenchmarkPlaceSmall-10     	   49215	     21225 ns/op	    6112 B/op	      62 allocs/op
+BenchmarkPlaceSmall-10     	   37840	     31085 ns/op	    6112 B/op	      62 allocs/op
+BenchmarkPlaceSmall-10     	   53205	     30714 ns/op	    6112 B/op	      62 allocs/op
+BenchmarkPlaceSmall-10     	   40081	     36097 ns/op	    6112 B/op	      62 allocs/op
+BenchmarkPlaceSmall-10     	   27225	     52813 ns/op	    6112 B/op	      62 allocs/op
+BenchmarkPlaceSmall-10     	   38943	     71918 ns/op	    6112 B/op	      62 allocs/op
+PASS
+ok  	github.com/elcoosp/cambium/internal/placement	51.205s

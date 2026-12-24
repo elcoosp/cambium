@@ -1,0 +1,465 @@
+{
+  "generated_by": "go run ./tools/status",
+  "rows": [
+    {
+      "id": "CB-P0-01",
+      "title": "Module path, dep hygiene, remove committed binary, gofmt incl tests",
+      "status": "done",
+      "gate": "G0",
+      "deps": [],
+      "evidence": [
+        "go.mod",
+        ".gitignore",
+        "internal/placement/placement.go"
+      ]
+    },
+    {
+      "id": "CB-P0-02",
+      "title": "Real CI, golangci-lint v2 config, Makefile without theater, Go 1.27.5 pinned",
+      "status": "done",
+      "gate": "G0",
+      "deps": [
+        "CB-P0-01"
+      ],
+      "evidence": [
+        ".github/workflows/ci.yml",
+        ".golangci.yml",
+        "Makefile"
+      ]
+    },
+    {
+      "id": "CB-P0-03",
+      "title": "Truthful placement cost model (real bytes, ns, eviction, fit, in-flight, deterministic order)",
+      "status": "done",
+      "gate": "G0",
+      "deps": [
+        "CB-P0-01"
+      ],
+      "evidence": [
+        "internal/placement/placement.go",
+        "internal/placement/placement_test.go",
+        "internal/model/model.go"
+      ]
+    },
+    {
+      "id": "CB-P0-04",
+      "title": "Real invariant checkers, byte-capacity pinned eviction, honest policy baselines",
+      "status": "done",
+      "gate": "G0",
+      "deps": [
+        "CB-P0-03"
+      ],
+      "evidence": [
+        "internal/model/model.go",
+        "internal/model/model_invariants_test.go",
+        "internal/eviction/eviction.go",
+        "internal/eviction/eviction_test.go",
+        "internal/policy/policy.go",
+        "internal/policy/policy_test.go"
+      ]
+    },
+    {
+      "id": "CB-P0-05",
+      "title": "Behavioral tests replace goleak stubs; goleak in TestMain; core coverage \u003e= 70%",
+      "status": "done",
+      "gate": "G0",
+      "deps": [
+        "CB-P0-04"
+      ],
+      "evidence": [
+        "internal/model/model_invariants_test.go",
+        "internal/placement/placement_test.go",
+        "internal/eviction/eviction_test.go",
+        "internal/policy/policy_test.go",
+        "internal/slowdown/slowdown_test.go"
+      ]
+    },
+    {
+      "id": "CB-P0-06",
+      "title": "Honest README/FAILURE_TRADEOFFS; remove print-only commands and packages",
+      "status": "done",
+      "gate": "G0",
+      "deps": [
+        "CB-P0-05"
+      ],
+      "evidence": [
+        "README.md",
+        "FAILURE_TRADEOFFS.md",
+        "bench/README.md",
+        "bench/ledger.jsonl"
+      ]
+    },
+    {
+      "id": "CB-P1-01",
+      "title": "Real deterministic discrete-event simulator engine",
+      "status": "done",
+      "gate": "G1",
+      "deps": [
+        "CB-P0-06"
+      ],
+      "evidence": [
+        "internal/sim/sim.go",
+        "internal/sim/sim_test.go",
+        "bench/run_sim_bench.sh",
+        "bench/ledger.jsonl"
+      ]
+    },
+    {
+      "id": "CB-P1-02",
+      "title": "Trace v1 schema, strict parser, fuzzing and lineage generator",
+      "status": "done",
+      "gate": "G1",
+      "deps": [
+        "CB-P1-01"
+      ],
+      "evidence": [
+        "spec/trace-v1.schema.json",
+        "internal/trace/trace.go",
+        "internal/trace/trace_test.go",
+        "internal/trace/testdata/golden/",
+        "tools/gentrace/main.go"
+      ]
+    },
+    {
+      "id": "CB-P1-03",
+      "title": "Baselines and lower bound wired into the simulator; metrics with real rates",
+      "status": "done",
+      "gate": "G1",
+      "deps": [
+        "CB-P1-02"
+      ],
+      "evidence": [
+        "internal/sim/scenario.go",
+        "internal/sim/scenario_test.go",
+        "internal/metrics/metrics.go",
+        "cmd/cambium-sim/main.go"
+      ]
+    },
+    {
+      "id": "CB-P1-04",
+      "title": "30-seed sweep runner with CIs, losing-region detection and figures script",
+      "status": "done",
+      "gate": "G1",
+      "deps": [
+        "CB-P1-03"
+      ],
+      "evidence": [
+        "internal/eval/sweep.go",
+        "internal/eval/sweep_test.go",
+        "tools/sweep/main.go",
+        "tools/figures/main.go",
+        "bench/raw/sweep.ndjson",
+        "bench/sweep-summary.json",
+        "docs/figures/sweep-total.svg",
+        "docs/figures/losing-regions.md"
+      ]
+    },
+    {
+      "id": "CB-P2-01",
+      "title": "Interned bitset hot path behind the unchanged Policy/Placer contract",
+      "status": "done",
+      "gate": "G2",
+      "deps": [
+        "CB-P1-04"
+      ],
+      "evidence": [
+        "internal/placement/placement.go",
+        "internal/placement/placement_test.go",
+        "internal/placement/placement_bench_test.go",
+        "internal/model/model.go",
+        "bench/raw/placement_bench_baseline_91fdb55.txt",
+        "bench/raw/placement_bench_interned.txt",
+        "bench/raw/placement_benchstat_baseline_vs_interned.txt",
+        "bench/ledger.jsonl"
+      ]
+    },
+    {
+      "id": "CB-P2-02",
+      "title": "Open-loop p99 placement latency harness (32 siblings x 100 hosts)",
+      "status": "done",
+      "gate": "G2",
+      "deps": [
+        "CB-P2-01"
+      ],
+      "evidence": [
+        "internal/placement/latency_test.go",
+        "bench/run_place_bench.sh",
+        "bench/raw/placement_latency.txt",
+        "bench/ledger.jsonl"
+      ]
+    },
+    {
+      "id": "CB-P2-03",
+      "title": "explain \u003csandbox\u003e decision trace",
+      "status": "done",
+      "gate": "G2",
+      "deps": [
+        "CB-P2-01"
+      ],
+      "evidence": [
+        "internal/placement/explain.go",
+        "internal/placement/explain_test.go",
+        "cmd/cambium-explain/main.go",
+        "cmd/cambium-explain/main_test.go",
+        "cmd/cambium-explain/testdata/explain-golden.txt",
+        "cmd/cambium-explain/testdata/explain-golden.json"
+      ]
+    },
+    {
+      "id": "CB-P2-04",
+      "title": "Admission queue with deadlines",
+      "status": "done",
+      "gate": "G2",
+      "deps": [
+        "CB-P2-01"
+      ],
+      "evidence": [
+        "internal/admission/admission.go",
+        "internal/admission/admission_test.go"
+      ]
+    },
+    {
+      "id": "CB-P3-01",
+      "title": "Real content-addressed layer store with sha256 reads, atomic writes, pins and quota",
+      "status": "done",
+      "gate": "G3",
+      "deps": [
+        "CB-P0-04"
+      ],
+      "evidence": [
+        "internal/layerstore/layerstore.go",
+        "internal/layerstore/layerstore_test.go"
+      ]
+    },
+    {
+      "id": "CB-P3-02",
+      "title": "Executor command runner with argv exec, process-group cancel, env whitelist and cgroup v2 limits",
+      "status": "done",
+      "gate": "G3",
+      "deps": [
+        "CB-P3-01"
+      ],
+      "evidence": [
+        "internal/executor/executor.go",
+        "internal/executor/proc_unix.go",
+        "internal/executor/limits_linux.go",
+        "internal/executor/limits_other.go",
+        "internal/executor/executor_test.go",
+        "internal/executor/limits_linux_test.go",
+        "internal/executor/limits_other_test.go"
+      ]
+    },
+    {
+      "id": "CB-P3-03",
+      "title": "overlayfs workspaces on Linux with documented copy fallback",
+      "status": "done",
+      "gate": "G3",
+      "deps": [
+        "CB-P3-02"
+      ],
+      "evidence": [
+        "internal/workspace/workspace.go",
+        "internal/workspace/overlay_linux.go",
+        "internal/workspace/overlay_other.go",
+        "internal/workspace/workspace_test.go",
+        "internal/workspace/overlay_linux_test.go",
+        "internal/workspace/overlay_other_test.go"
+      ]
+    },
+    {
+      "id": "CB-P3-04",
+      "title": "cambiumd gRPC controller daemon with leases, epoch fencing, idempotent placement and restart rebuild",
+      "status": "done",
+      "gate": "G3",
+      "deps": [
+        "CB-P3-03"
+      ],
+      "evidence": [
+        "api/cambium/v1/cambium.proto",
+        "api/cambium/v1/cambium.pb.go",
+        "api/cambium/v1/cambium_grpc.pb.go",
+        "internal/clock/clock.go",
+        "internal/controller/controller.go",
+        "internal/controller/service.go",
+        "internal/controller/transport.go",
+        "internal/controller/transport_linux.go",
+        "internal/controller/transport_other.go",
+        "internal/controller/controller_test.go",
+        "internal/controller/tls_test.go",
+        "internal/controller/transport_linux_test.go",
+        "internal/executor/executor.go",
+        "cmd/cambiumd/main.go"
+      ]
+    },
+    {
+      "id": "CB-P3-05",
+      "title": "Throttled peer transfer with token bucket and holder-then-origin retry",
+      "status": "done",
+      "gate": "G3",
+      "deps": [
+        "CB-P3-04"
+      ],
+      "evidence": [
+        "internal/transfer/transfer.go",
+        "internal/transfer/transfer_test.go"
+      ]
+    },
+    {
+      "id": "CB-P4-01",
+      "title": "Real workload driver forks a Go repo, applies patches and runs go test with bounded concurrency",
+      "status": "done",
+      "gate": "G4",
+      "deps": [
+        "CB-P1-03"
+      ],
+      "evidence": [
+        "internal/workload/workload.go",
+        "internal/workload/fixture.go",
+        "internal/workload/workload_test.go"
+      ]
+    },
+    {
+      "id": "CB-P4-02",
+      "title": "Measured slowdown tables from the real workload driver, reproducible calibration and ledger rows",
+      "status": "done",
+      "gate": "G4",
+      "deps": [
+        "CB-P4-01"
+      ],
+      "evidence": [
+        "internal/calibrate/calibrate.go",
+        "internal/calibrate/calibrate_test.go",
+        "internal/slowdown/document.go",
+        "tools/calibrate/main.go",
+        "bench/slowdown.json",
+        "bench/raw/slowdown_2982c70.txt",
+        "bench/ledger.jsonl",
+        "Makefile"
+      ]
+    },
+    {
+      "id": "CB-P4-03",
+      "title": "Sim-to-real error report with method, measured error bars and regeneration script",
+      "status": "done",
+      "gate": "G4",
+      "deps": [
+        "CB-P4-01",
+        "CB-P4-02"
+      ],
+      "evidence": [
+        "internal/simtoreal/report.go",
+        "internal/simtoreal/report_test.go",
+        "tools/simtoreal/main.go",
+        "docs/sim-to-real.md",
+        "bench/raw/sim-to-real_b6839e1.txt",
+        "Makefile"
+      ]
+    },
+    {
+      "id": "CB-P5-01",
+      "title": "Real chaos harness with seeded SIGKILL, SIGSTOP, TCP partition and disk-full injections",
+      "status": "done",
+      "gate": "G5",
+      "deps": [
+        "CB-P4-03"
+      ],
+      "evidence": [
+        "internal/chaos/chaos.go",
+        "internal/chaos/failures.go",
+        "internal/chaos/signal_unix.go",
+        "internal/chaos/netns_linux.go",
+        "internal/chaos/chaos_test.go",
+        "tools/chaos/main.go"
+      ]
+    },
+    {
+      "id": "CB-P5-02",
+      "title": "Security pass over CAS, gRPC transport, executor, bounded inputs and logging",
+      "status": "done",
+      "gate": "G5",
+      "deps": [
+        "CB-P5-01"
+      ],
+      "evidence": [
+        "docs/SECURITY.md",
+        "internal/executor/rlimit_unix.go",
+        "internal/executor/rlimit_other.go",
+        "internal/executor/executor_test.go",
+        "internal/controller/transport.go",
+        "internal/controller/service.go",
+        "internal/controller/security_test.go",
+        "internal/controller/controller.go",
+        "internal/transfer/transfer.go",
+        ".github/workflows/ci.yml"
+      ]
+    },
+    {
+      "id": "CB-P5-03",
+      "title": "Fuzz every decoder, commit seed corpora, add nightly 10-minute fuzz workflow",
+      "status": "done",
+      "gate": "G5",
+      "deps": [
+        "CB-P5-02"
+      ],
+      "evidence": [
+        "internal/trace/trace_test.go",
+        "internal/slowdown/document_fuzz_test.go",
+        "internal/layerstore/layerstore_fuzz_test.go",
+        "internal/controller/security_test.go",
+        "internal/admission/admission_fuzz_test.go",
+        "internal/placement/explain_fuzz_test.go",
+        ".github/workflows/nightly.yml",
+        ".github/workflows/ci.yml"
+      ]
+    },
+    {
+      "id": "CB-P6-01",
+      "title": "Ledger-backed claims validator",
+      "status": "done",
+      "gate": "G6",
+      "deps": [
+        "CB-P1-04"
+      ],
+      "evidence": [
+        "docs/CLAIMS.md",
+        "bench/ledger.jsonl",
+        "tools/claims/main.go"
+      ]
+    },
+    {
+      "id": "CB-P6-02",
+      "title": "Losing-region section regenerated from real sweeps",
+      "status": "done",
+      "gate": "G6",
+      "deps": [
+        "CB-P1-04",
+        "CB-P6-01"
+      ],
+      "evidence": [
+        "docs/figures/losing-regions.md",
+        "tools/figures/main.go",
+        "bench/sweep-summary.json",
+        "FAILURE_TRADEOFFS.md"
+      ]
+    },
+    {
+      "id": "CB-P6-03",
+      "title": "Deterministic terminal demo and release readiness",
+      "status": "done",
+      "gate": "G6",
+      "deps": [
+        "CB-P6-01",
+        "CB-P6-02",
+        "CB-P4-03"
+      ],
+      "evidence": [
+        "cmd/demo/main.go",
+        "cmd/demo/main_test.go",
+        "docs/DEMO.md",
+        "Makefile",
+        "docs/figures/sweep-total.svg",
+        "docs/figures/losing-regions.md"
+      ]
+    }
+  ]
+}

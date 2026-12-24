@@ -1,42 +1,48 @@
-.PHONY: all check fmt vet lint vulnoleak race fuzz property test-acceptance build clean
+.PHONY: all check fmt fmt-fix vet lint test vuln build demo eval calibrate calibrate-smoke simtoreal clean
 
 all: check
 
 fmt:
-	@echo "=== gofmt ==="
-	@gofmt -l . 2>/dev/null | grep -v _test.go || echo "no Go files needing fmt"
+	@test -z "$$(gofmt -l .)" || { echo "gofmt needed:"; gofmt -l .; exit 1; }
+
+fmt-fix:
+	gofmt -w .
 
 vet:
-	@echo "=== go vet ==="
-	@go vet ./...
+	go vet ./...
 
 lint:
-	@echo "=== golangci-lint (strict) ==="
-	@which golangci-lint >/dev/null 2>&1 && golangci-lint run --timeout 5m ./... || echo "golangci-lint not installed"
+	golangci-lint run --timeout 5m ./...
 
-vulnoleak:
-	@echo "=== govulncheck + goleak ==="
-	@which govulncheck >/dev/null 2>&1 && govulncheck ./... || echo "govulncheck not installed"
-	@echo "--- goleak ---"
-	@go test -count=1 ./... 2>&1 | grep -i "leak" || echo "no leaks detected (run with -leak-search)"
+test:
+	go test -race -count=2 ./...
 
-race:
-	@echo "=== go test -race (count=3) ==="
-	go test -race -count=3 ./...
-
-property:
-	@echo "=== property-based testing with rapid ==="
-	@which rapid >/dev/null 2>&1 || echo "rapid not installed (install via: go install pgregory.net/rapid@latest)"
-	@echo "--- To enable property testing, add rapid import to a test file ---"
-
-check: fmt vet lint vulnoleak race property
-	@echo "=== ALL CHECKS COMPLETE ==="
-
-check-errors:
-	@go test -count=1 ./...
+vuln:
+	govulncheck ./...
 
 build:
-	go build -buildvcs=false ./...
+	go build ./...
+
+demo:
+	go run ./cmd/demo
+
+eval:
+	go run ./tools/sweep
+	go run ./tools/figures
+
+calibrate:
+	go run ./tools/calibrate -mode full -ledger bench/ledger.jsonl
+
+calibrate-smoke:
+	@tmp=$$(mktemp -d); go run ./tools/calibrate -mode smoke -out $$tmp/slowdown.json -raw $$tmp/slowdown.txt; rm -rf $$tmp
+
+simtoreal:
+	go run ./tools/simtoreal
+
+check: fmt vet lint test vuln claims
+
+claims:
+	go run ./tools/claims
 
 clean:
 	rm -f *.prof *.pfb

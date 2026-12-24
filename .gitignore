@@ -1,0 +1,6 @@
+/demo
+/bin/
+*.prof
+*.pfb
+*.test
+/.cambium/

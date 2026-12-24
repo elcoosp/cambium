@@ -1,0 +1,37 @@
+# commit=2982c70 go=go1.27.5 hardware="Apple M4 (darwin/arm64/10cpu)" cmd="go run ./tools/calibrate -mode full"
+# stage=compile isolated_median_ns=75243541 loaded_median_ns=216638063 factor=2.8792 isolated_n=3 loaded_n=8
+# stage=git isolated_median_ns=181475625 loaded_median_ns=379715854 factor=2.0924 isolated_n=3 loaded_n=8
+# stage=test isolated_median_ns=950369458 loaded_median_ns=2195464416 factor=2.3101 isolated_n=3 loaded_n=8
+{"stage":"compile","mode":"isolated","iteration":0,"duration_ns":40823167,"passed":true}
+{"stage":"compile","mode":"isolated","iteration":1,"duration_ns":106190583,"passed":true}
+{"stage":"compile","mode":"isolated","iteration":2,"duration_ns":75243541,"passed":true}
+{"stage":"compile","mode":"loaded","iteration":0,"duration_ns":157269666,"passed":true}
+{"stage":"compile","mode":"loaded","iteration":1,"duration_ns":263135958,"passed":true}
+{"stage":"compile","mode":"loaded","iteration":2,"duration_ns":122845041,"passed":true}
+{"stage":"compile","mode":"loaded","iteration":3,"duration_ns":247266583,"passed":true}
+{"stage":"compile","mode":"loaded","iteration":4,"duration_ns":204449709,"passed":true}
+{"stage":"compile","mode":"loaded","iteration":5,"duration_ns":228826417,"passed":true}
+{"stage":"compile","mode":"loaded","iteration":6,"duration_ns":244365292,"passed":true}
+{"stage":"compile","mode":"loaded","iteration":7,"duration_ns":136068042,"passed":true}
+{"stage":"git","mode":"isolated","iteration":0,"duration_ns":284159000,"passed":true}
+{"stage":"git","mode":"isolated","iteration":1,"duration_ns":181475625,"passed":true}
+{"stage":"git","mode":"isolated","iteration":2,"duration_ns":170620416,"passed":true}
+{"stage":"git","mode":"loaded","iteration":0,"duration_ns":423642417,"passed":true}
+{"stage":"git","mode":"loaded","iteration":1,"duration_ns":445471375,"passed":true}
+{"stage":"git","mode":"loaded","iteration":2,"duration_ns":208906250,"passed":true}
+{"stage":"git","mode":"loaded","iteration":3,"duration_ns":423673541,"passed":true}
+{"stage":"git","mode":"loaded","iteration":4,"duration_ns":492823500,"passed":true}
+{"stage":"git","mode":"loaded","iteration":5,"duration_ns":295282500,"passed":true}
+{"stage":"git","mode":"loaded","iteration":6,"duration_ns":335789292,"passed":true}
+{"stage":"git","mode":"loaded","iteration":7,"duration_ns":305711333,"passed":true}
+{"stage":"test","mode":"isolated","iteration":0,"duration_ns":1054247417,"passed":true}
+{"stage":"test","mode":"isolated","iteration":1,"duration_ns":854797291,"passed":true}
+{"stage":"test","mode":"isolated","iteration":2,"duration_ns":950369458,"passed":true}
+{"stage":"test","mode":"loaded","iteration":0,"duration_ns":1812400459,"passed":true}
+{"stage":"test","mode":"loaded","iteration":1,"duration_ns":1555516917,"passed":true}
+{"stage":"test","mode":"loaded","iteration":2,"duration_ns":1308530084,"passed":true}
+{"stage":"test","mode":"loaded","iteration":3,"duration_ns":2554926333,"passed":true}
+{"stage":"test","mode":"loaded","iteration":4,"duration_ns":2295944875,"passed":true}
+{"stage":"test","mode":"loaded","iteration":5,"duration_ns":3109308166,"passed":true}
+{"stage":"test","mode":"loaded","iteration":6,"duration_ns":2094983958,"passed":true}
+{"stage":"test","mode":"loaded","iteration":7,"duration_ns":2884354000,"passed":true}
