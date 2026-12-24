@@ -18,11 +18,14 @@ func main() {
 
 	// Schedule events - use the correct Event type
 	// EventPlace is iota 0, EventExecute is 1, EventComplete is 2
-	clock.Schedule(sim.Event{Type: sim.EventPlace, Sandbox: 1, Payload: nil})
-	clock.Schedule(sim.Event{Type: sim.EventPlace, Sandbox: 2, Payload: nil})
+	_ = clock.ScheduleAt(1, sim.Event{Type: sim.EventPlace, Sandbox: 1})
+	_ = clock.ScheduleAt(2, sim.Event{Type: sim.EventPlace, Sandbox: 2})
 
 	// Run the simulator
-	clock.Run()
+	if err := clock.Run(nil); err != nil {
+		panic(err)
+	}
+	fmt.Printf("Processed %d events, log hash %x\n", clock.Sequence(), clock.LogHash()[:4])
 
 	fmt.Println("=== Demo Complete ===")
 }

@@ -23,7 +23,7 @@ This repository is mid-hardening. The table below is the honest status of every 
 | `internal/eviction` | Implemented, tested | Byte-capacity LRU with pinning, ancestor-aware LRU, overflow-safe value density `live_descendants × refetch_ns / bytes`. |
 | `internal/policy` | Implemented, tested | Pure, fit-aware baselines: least-loaded, random (seeded, pure), round-robin, locality. |
 | `internal/slowdown` | Implemented, tested | Per-stage factor table with deterministic `String()`. Defaults are placeholders, not measurements. |
-| `internal/sim` | Placeholder | Being replaced by a real discrete-event engine (CB-P1-01). |
+| `internal/sim` | Implemented, tested | Heap-ordered (time, seq) discrete-event engine, virtual clock, injected seed, canonical NDJSON log with SHA-256 hash; 1 000 same-seed runs byte-identical. 2.97 M events/s on Apple M4 (ledger row `sim-des-throughput`). |
 | `internal/trace` | Placeholder | Being replaced by a versioned trace schema, parser and lineage generator (CB-P1-02). |
 | `internal/metrics` | Placeholder | Needs real rates and deterministic output (CB-P1-03). |
 | `internal/layerstore`, `internal/executor`, `internal/controller` | Placeholder | Live-system implementations land in CB-P3-01..04. |

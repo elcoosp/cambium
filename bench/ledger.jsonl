@@ -1,0 +1,1 @@
+{"id":"sim-des-throughput","commit":"a9153c8","go":"go1.27.5","hardware":"Apple M4","cmd":"go test -run=^$ -bench=BenchmarkClockRun -benchtime=5x ./internal/sim/","raw_path":"bench/raw/sim_bench_a9153c8.txt","metric":"events_per_second","value":2663650.0,"ci":null}

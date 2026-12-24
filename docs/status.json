@@ -88,6 +88,21 @@
         "bench/README.md",
         "bench/ledger.jsonl"
       ]
+    },
+    {
+      "id": "CB-P1-01",
+      "title": "Real deterministic discrete-event simulator engine",
+      "status": "done",
+      "gate": "G1",
+      "deps": [
+        "CB-P0-06"
+      ],
+      "evidence": [
+        "internal/sim/sim.go",
+        "internal/sim/sim_test.go",
+        "bench/run_sim_bench.sh",
+        "bench/ledger.jsonl"
+      ]
     }
   ]
 }
