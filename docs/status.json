@@ -155,6 +155,20 @@
       ]
     },
     {
+      "id": "CB-P4-01",
+      "title": "Real workload driver forks a Go repo, applies patches and runs go test with bounded concurrency",
+      "status": "done",
+      "gate": "G4",
+      "deps": [
+        "CB-P1-03"
+      ],
+      "evidence": [
+        "internal/workload/workload.go",
+        "internal/workload/fixture.go",
+        "internal/workload/workload_test.go"
+      ]
+    },
+    {
       "id": "CB-P6-01",
       "title": "Ledger-backed claims validator",
       "status": "done",
