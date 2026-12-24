@@ -191,6 +191,19 @@
       ]
     },
     {
+      "id": "CB-P2-04",
+      "title": "Admission queue with deadlines",
+      "status": "done",
+      "gate": "G2",
+      "deps": [
+        "CB-P2-01"
+      ],
+      "evidence": [
+        "internal/admission/admission.go",
+        "internal/admission/admission_test.go"
+      ]
+    },
+    {
       "id": "CB-P6-01",
       "title": "Ledger-backed claims validator",
       "status": "done",

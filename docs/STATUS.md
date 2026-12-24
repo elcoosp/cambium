@@ -18,3 +18,4 @@ Row-by-row evidence log. Generated summary: `docs/status.json` (`go run ./tools/
 | 2026-12-24 | CB-P6-02 | P6-02 | losing-region table regenerated from sweep; FAILURE_TRADEOFFS links it and states 0 losing configs measured |
 | 2026-12-24 | CB-P2-01 | P2-01 | interned bitset + zero-alloc scratch; golden+rapid pass; AllocsPerRun 0; benchstat 26.72ms→1.45ms (18.5x, 32x100), 0 allocs |
 | 2026-12-24 | CB-P2-03 | P2-03 | Explain API + cambium-explain CLI (text/JSON, trace file or flags); golden explain outputs committed; ties and not-found tested |
+| 2026-12-24 | CB-P2-04 | P2-04 | bounded admission queue (EDF, overflow reject, expired reported); injected virtual clock; rapid I1 property over zero-fit hosts |
