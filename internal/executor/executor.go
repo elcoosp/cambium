@@ -187,9 +187,16 @@ func (e *Executor) Run(ctx context.Context, sandboxID uint64, argv []string) (Re
 	if err != nil {
 		_ = killProcessGroup(cmd)
 		_ = cmd.Wait()
+		reapProcessGroup(cmd)
 		return res, fmt.Errorf("executor: apply limits: %w", err)
 	}
 	waitErr := cmd.Wait()
+	if ctx.Err() != nil {
+		// The process group was killed on cancellation; reap any orphaned
+		// grandchildren reparented to us so they do not linger as zombies.
+		_ = killProcessGroup(cmd)
+		reapProcessGroup(cmd)
+	}
 	if release != nil {
 		release()
 	}

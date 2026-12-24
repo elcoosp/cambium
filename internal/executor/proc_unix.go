@@ -10,6 +10,7 @@ import (
 )
 
 func configureProcessGroup(cmd *exec.Cmd) {
+	ensureSubreaper()
 	cmd.SysProcAttr = &syscall.SysProcAttr{Setpgid: true}
 	cmd.Cancel = func() error {
 		return killProcessGroup(cmd)
@@ -25,4 +26,11 @@ func killProcessGroup(cmd *exec.Cmd) error {
 		return err
 	}
 	return nil
+}
+
+func reapProcessGroup(cmd *exec.Cmd) {
+	if cmd.Process == nil {
+		return
+	}
+	reapGroup(cmd.Process.Pid)
 }

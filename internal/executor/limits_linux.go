@@ -8,6 +8,7 @@ import (
 	"path/filepath"
 	"strconv"
 	"strings"
+	"time"
 )
 
 // LimitsSupported reports whether the platform can enforce resource limits.
@@ -32,7 +33,7 @@ func applyLimits(cfg Config, pid int) (func(), error) {
 	if err := os.MkdirAll(dir, 0o750); err != nil {
 		return nil, fmt.Errorf("create cgroup: %w", err)
 	}
-	cleanup := func() { _ = os.Remove(dir) }
+	cleanup := func() { removeCgroupDir(dir) }
 
 	if cfg.CgroupCPULimitMilliCPU > 0 {
 		// cpu.max uses "<quota> <period>" in microseconds; one core is 100000us.
@@ -55,6 +56,30 @@ func applyLimits(cfg Config, pid int) (func(), error) {
 		return nil, fmt.Errorf("write cgroup.procs: %w", err)
 	}
 	return cleanup, nil
+}
+
+// removeCgroupDir removes a cgroup directory. In cgroupfs the limit files are
+// virtual and cannot be unlinked, so removing the directory itself is enough;
+// on a regular filesystem (tests) the files must be unlinked first. A busy
+// cgroup is retried briefly before giving up.
+func removeCgroupDir(dir string) {
+	deadline := time.Now().Add(time.Second)
+	for {
+		for _, name := range []string{"cgroup.procs", "cpu.max", "memory.max"} {
+			_ = os.Remove(filepath.Join(dir, name))
+		}
+		err := os.Remove(dir)
+		if err == nil || os.IsNotExist(err) {
+			break
+		}
+		if time.Now().After(deadline) {
+			_ = os.RemoveAll(dir)
+			break
+		}
+		time.Sleep(10 * time.Millisecond)
+	}
+	_ = os.Remove(filepath.Dir(dir))
+	_ = os.Remove(filepath.Dir(filepath.Dir(dir)))
 }
 
 func ensureControllers(root string) error {
