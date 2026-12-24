@@ -20,6 +20,13 @@ import (
 )
 
 func main() {
+	if err := run(); err != nil {
+		fmt.Fprintln(os.Stderr, err)
+		os.Exit(1)
+	}
+}
+
+func run() error {
 	tablePath := flag.String("table", "bench/slowdown.json", "measured slowdown table JSON")
 	out := flag.String("out", "docs/sim-to-real.md", "markdown report output path")
 	raw := flag.String("raw", "", "raw output path (default bench/raw/sim-to-real_<commit>.txt)")
@@ -32,19 +39,16 @@ func main() {
 
 	ns, err := parseBranches(*branches)
 	if err != nil {
-		fmt.Fprintln(os.Stderr, err)
-		os.Exit(1)
+		return err
 	}
 	tf, err := os.Open(*tablePath) //nolint:gosec // path chosen by the caller
 	if err != nil {
-		fmt.Fprintf(os.Stderr, "simtoreal: open table: %v\n", err)
-		os.Exit(1)
+		return fmt.Errorf("simtoreal: open table: %w", err)
 	}
 	doc, err := slowdown.LoadDocument(tf)
 	_ = tf.Close()
 	if err != nil {
-		fmt.Fprintln(os.Stderr, err)
-		os.Exit(1)
+		return err
 	}
 	commitShort := *commit
 	if commitShort == "" {
@@ -65,8 +69,7 @@ func main() {
 	defer cancel()
 	rep, err := simtoreal.Measure(ctx, cfg)
 	if err != nil {
-		fmt.Fprintln(os.Stderr, err)
-		os.Exit(1)
+		return err
 	}
 	meta := simtoreal.Metadata{
 		Commit:    commitShort,
@@ -76,16 +79,13 @@ func main() {
 		RawPath:   filepath.ToSlash(rawPath),
 	}
 	if err := writeRaw(rawPath, meta, rep); err != nil {
-		fmt.Fprintln(os.Stderr, err)
-		os.Exit(1)
+		return err
 	}
 	if err := os.MkdirAll(filepath.Dir(*out), 0o750); err != nil {
-		fmt.Fprintln(os.Stderr, err)
-		os.Exit(1)
+		return err
 	}
 	if err := os.WriteFile(*out, []byte(simtoreal.RenderMarkdown(rep, meta)), 0o600); err != nil {
-		fmt.Fprintln(os.Stderr, err)
-		os.Exit(1)
+		return err
 	}
 	fmt.Printf("simtoreal commit=%s hardware=%q raw=%s\n", meta.Commit, meta.Hardware, rawPath)
 	for _, r := range rep.Rows {
@@ -94,6 +94,7 @@ func main() {
 			float64(r.SimContentionNs)/1e6, r.RelErrorPct, r.RelErrorCIHalfPct)
 	}
 	fmt.Printf("wrote %s raw=%s\n", *out, rawPath)
+	return nil
 }
 
 func parseBranches(s string) ([]int, error) {
@@ -155,7 +156,10 @@ func writeRaw(path string, meta simtoreal.Metadata, rep simtoreal.Report) error 
 	if err != nil {
 		return err
 	}
-	fmt.Fprintf(f, "# commit=%s go=%s hardware=%q cmd=%q\n", meta.Commit, meta.GoVersion, meta.Hardware, meta.Cmd)
+	if _, err := fmt.Fprintf(f, "# commit=%s go=%s hardware=%q cmd=%q\n", meta.Commit, meta.GoVersion, meta.Hardware, meta.Cmd); err != nil {
+		_ = f.Close()
+		return err
+	}
 	enc := json.NewEncoder(f)
 	enc.SetEscapeHTML(false)
 	for _, r := range rep.Rows {

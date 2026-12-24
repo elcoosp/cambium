@@ -158,7 +158,7 @@ func (d *Driver) runBranch(ctx context.Context, index int, patch Patch) Job {
 
 	patchStart := clk.Now()
 	if patch.Diff != "" {
-		cmd := exec.CommandContext(ctx, gitBinary(), "apply", "--whitespace=nowarn", "-")
+		cmd := exec.CommandContext(ctx, gitBinary(), "apply", "--whitespace=nowarn", "-") //nolint:gosec // patch diff is piped through stdin to a temp clone
 		cmd.Dir = dest
 		cmd.Stdin = strings.NewReader(patch.Diff)
 		if out, err := cmd.CombinedOutput(); err != nil {
@@ -195,7 +195,7 @@ func (d *Driver) runBranch(ctx context.Context, index int, patch Patch) Job {
 }
 
 func runCmd(ctx context.Context, dir string, name string, args ...string) ([]byte, error) {
-	cmd := exec.CommandContext(ctx, name, args...)
+	cmd := exec.CommandContext(ctx, name, args...) //nolint:gosec // callers pass fixed binaries (git, go) and args
 	cmd.Dir = dir
 	return cmd.CombinedOutput()
 }

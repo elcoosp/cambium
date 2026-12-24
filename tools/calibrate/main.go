@@ -7,6 +7,7 @@ import (
 	"bufio"
 	"context"
 	"encoding/json"
+	"errors"
 	"flag"
 	"fmt"
 	"os"
@@ -34,6 +35,13 @@ type ledgerRow struct {
 }
 
 func main() {
+	if err := run(); err != nil {
+		fmt.Fprintln(os.Stderr, err)
+		os.Exit(1)
+	}
+}
+
+func run() error {
 	mode := flag.String("mode", "smoke", "calibration mode: smoke or full")
 	out := flag.String("out", "bench/slowdown.json", "slowdown table JSON output path")
 	raw := flag.String("raw", "", "raw sample output path (default bench/raw/slowdown_<commit>.txt)")
@@ -41,14 +49,9 @@ func main() {
 	ledger := flag.String("ledger", "", "append ledger rows here (full mode only)")
 	flag.Parse()
 
-	if *mode != "smoke" && *mode != "full" {
-		fmt.Fprintf(os.Stderr, "calibrate: unknown mode %q\n", *mode)
-		os.Exit(1)
-	}
 	opts, err := calibrate.OptionsForMode(*mode)
 	if err != nil {
-		fmt.Fprintln(os.Stderr, err)
-		os.Exit(1)
+		return err
 	}
 	commitShort := *commit
 	if commitShort == "" {
@@ -62,8 +65,7 @@ func main() {
 	defer cancel()
 	res, err := calibrate.Measure(ctx, opts)
 	if err != nil {
-		fmt.Fprintln(os.Stderr, err)
-		os.Exit(1)
+		return err
 	}
 	hw := hardware()
 	goVersion := runtime.Version()
@@ -78,33 +80,27 @@ func main() {
 		Table:     res.Table,
 	}
 	if err := os.MkdirAll(filepath.Dir(*out), 0o750); err != nil {
-		fmt.Fprintln(os.Stderr, err)
-		os.Exit(1)
+		return err
 	}
 	tableFile, err := os.Create(*out) //nolint:gosec // output path chosen by the caller
 	if err != nil {
-		fmt.Fprintln(os.Stderr, err)
-		os.Exit(1)
+		return err
 	}
 	if err := slowdown.SaveDocument(tableFile, doc); err != nil {
 		_ = tableFile.Close()
-		fmt.Fprintln(os.Stderr, err)
-		os.Exit(1)
+		return err
 	}
 	if err := tableFile.Close(); err != nil {
-		fmt.Fprintln(os.Stderr, err)
-		os.Exit(1)
+		return err
 	}
 	if err := writeRaw(rawPath, doc, res); err != nil {
-		fmt.Fprintln(os.Stderr, err)
-		os.Exit(1)
+		return err
 	}
 	appended := 0
 	if *mode == "full" && *ledger != "" {
 		appended, err = appendLedger(*ledger, doc, res)
 		if err != nil {
-			fmt.Fprintln(os.Stderr, err)
-			os.Exit(1)
+			return err
 		}
 	}
 	fmt.Printf("slowdown mode=%s commit=%s hardware=%q\n", *mode, commitShort, hw)
@@ -114,6 +110,7 @@ func main() {
 			st.Factor, st.IsolatedN, st.LoadedN)
 	}
 	fmt.Printf("wrote %s raw=%s ledger_rows=%d\n", *out, rawPath, appended)
+	return nil
 }
 
 func gitCommit() string {
@@ -155,10 +152,16 @@ func writeRaw(path string, doc slowdown.Document, res calibrate.Result) error {
 	if err != nil {
 		return err
 	}
-	fmt.Fprintf(f, "# commit=%s go=%s hardware=%q cmd=%q\n", doc.Commit, doc.GoVersion, doc.Hardware, doc.Cmd)
+	if _, err := fmt.Fprintf(f, "# commit=%s go=%s hardware=%q cmd=%q\n", doc.Commit, doc.GoVersion, doc.Hardware, doc.Cmd); err != nil {
+		_ = f.Close()
+		return err
+	}
 	for _, st := range res.Stages {
-		fmt.Fprintf(f, "# stage=%s isolated_median_ns=%d loaded_median_ns=%d factor=%.4f isolated_n=%d loaded_n=%d\n",
-			st.Stage, st.IsolatedMedianNs, st.LoadedMedianNs, st.Factor, st.IsolatedN, st.LoadedN)
+		if _, err := fmt.Fprintf(f, "# stage=%s isolated_median_ns=%d loaded_median_ns=%d factor=%.4f isolated_n=%d loaded_n=%d\n",
+			st.Stage, st.IsolatedMedianNs, st.LoadedMedianNs, st.Factor, st.IsolatedN, st.LoadedN); err != nil {
+			_ = f.Close()
+			return err
+		}
 	}
 	if err := calibrate.WriteRaw(f, res.Samples); err != nil {
 		_ = f.Close()
@@ -213,7 +216,7 @@ func appendLedger(path string, doc slowdown.Document, res calibrate.Result) (int
 func readLedgerIDs(path string) (map[string]bool, error) {
 	ids := map[string]bool{}
 	f, err := os.Open(path) //nolint:gosec // caller path
-	if os.IsNotExist(err) {
+	if errors.Is(err, os.ErrNotExist) {
 		return ids, nil
 	}
 	if err != nil {

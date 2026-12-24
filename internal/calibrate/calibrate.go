@@ -176,7 +176,7 @@ func runSample(ctx context.Context, fixture workload.Fixture, stage, mode string
 	s := Sample{Stage: stage, Mode: mode, Iteration: iter}
 	dest := filepath.Join(workDir, fmt.Sprintf("run-%s-%s-%d", stage, mode, iter))
 	defer func() { _ = os.RemoveAll(dest) }()
-	clone := exec.CommandContext(ctx, "git", "clone", "--quiet", "--no-hardlinks", fixture.Dir, dest)
+	clone := exec.CommandContext(ctx, "git", "clone", "--quiet", "--no-hardlinks", fixture.Dir, dest) //nolint:gosec // git binary and arguments are fixed by this package
 	if stage == StageGit {
 		start := clk.Now()
 		out, err := clone.CombinedOutput()
@@ -196,7 +196,7 @@ func runSample(ctx context.Context, fixture workload.Fixture, stage, mode string
 	if stage == StageTest {
 		args = []string{"test", "-count=1", "./..."}
 	}
-	cmd := exec.CommandContext(ctx, goBin, args...)
+	cmd := exec.CommandContext(ctx, goBin, args...) //nolint:gosec // go binary and stage arguments are fixed by this package
 	cmd.Dir = dest
 	start := clk.Now()
 	out, err := cmd.CombinedOutput()

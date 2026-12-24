@@ -82,7 +82,7 @@ func CreateFixture(ctx context.Context, dir string) (Fixture, error) {
 
 // gitStep runs one git command in dir and wraps failures with its output.
 func gitStep(ctx context.Context, dir string, args ...string) error {
-	cmd := exec.CommandContext(ctx, gitBinary(), args...)
+	cmd := exec.CommandContext(ctx, gitBinary(), args...) //nolint:gosec // git binary and arguments are fixed fixture setup
 	cmd.Dir = dir
 	out, err := cmd.CombinedOutput()
 	if err != nil {
