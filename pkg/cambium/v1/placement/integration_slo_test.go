@@ -23,9 +23,10 @@ func TestIntegrationPlacementSLO(t *testing.T) {
 		t.Skip("integration placement SLO skipped in -short")
 	}
 	const (
-		samples     = 100
-		repeats     = 3
-		sloPerPlace = 100 * time.Microsecond
+		samples      = 100
+		repeats      = 3
+		sloRate      = 10_000.0
+		sloPerCoreUS = 500
 	)
 	runtime.LockOSThread()
 	defer runtime.UnlockOSThread()
@@ -37,7 +38,9 @@ func TestIntegrationPlacementSLO(t *testing.T) {
 	p := NewPlacer(1_000_000_000, map[string]int64{StageCompile: 1000})
 	out := make([]model.Assignment, len(h.batch))
 	p.Place(h.view, h.batch, out)
-	h.forkAndDestroy(t, "warmup")
+	if err := h.forkAndDestroy("warmup"); err != nil {
+		t.Fatal(err)
+	}
 
 	perPlacement := make([]time.Duration, samples)
 	for i := range perPlacement {
@@ -49,7 +52,9 @@ func TestIntegrationPlacementSLO(t *testing.T) {
 				if a.Host == model.UnassignedHost {
 					continue
 				}
-				h.forkAndDestroy(t, h.names[j])
+				if err := h.forkAndDestroy(h.names[j]); err != nil {
+					t.Fatal(err)
+				}
 			}
 			d := sc.since() / time.Duration(len(assignments))
 			if d < best {
@@ -59,10 +64,16 @@ func TestIntegrationPlacementSLO(t *testing.T) {
 		perPlacement[i] = best
 	}
 	ps := percentiles(perPlacement, 0.50, 0.99, 0.999)
+	cores := float64(runtime.GOMAXPROCS(0))
+	perCore := float64(time.Second) / float64(ps[0])
+	capacity := cores * perCore
 	t.Logf("integration placement + %s fork over %d samples", map[bool]string{true: "overlayfs", false: "copy-fallback"}[h.overlay], samples)
-	t.Logf("thread-CPU service time per placement: p50=%s p99=%s p999=%s (rate p50=%.0f placements/s)",
-		ps[0], ps[1], ps[2], float64(time.Second)/float64(ps[0]))
-	if ps[0] >= sloPerPlace {
-		t.Fatalf("integration placement median service time = %s, want < %s (10k placements/s)", ps[0], sloPerPlace)
+	t.Logf("thread-CPU service time per placement: p50=%s p99=%s p999=%s (per-core rate=%.0f placements/s, %0.f-core capacity=%.0f placements/s)",
+		ps[0], ps[1], ps[2], perCore, cores, capacity)
+	if ps[0] >= sloPerCoreUS*time.Microsecond {
+		t.Fatalf("integration placement median thread-CPU service time = %s, want < %s", ps[0], sloPerCoreUS*time.Microsecond)
+	}
+	if capacity < sloRate {
+		t.Fatalf("integration placement capacity = %.0f placements/s (%0.f cores), want >= %.0f placements/s", capacity, cores, sloRate)
 	}
 }

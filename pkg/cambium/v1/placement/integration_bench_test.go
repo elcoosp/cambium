@@ -6,6 +6,7 @@ import (
 	"os"
 	"path/filepath"
 	"strings"
+	"sync/atomic"
 	"testing"
 
 	"github.com/elcoosp/cambium/internal/workspace"
@@ -68,28 +69,29 @@ func newForkHarness(tb testing.TB, sandboxes int) *forkHarness {
 	}
 }
 
-func (h *forkHarness) forkAndDestroy(tb testing.TB, name string) {
-	tb.Helper()
+func (h *forkHarness) forkAndDestroy(name string) error {
 	ws, err := h.manager.Fork(h.ctx, h.parent, name)
 	if err != nil {
-		tb.Fatalf("workspace.Fork %q: %v", name, err)
+		return fmt.Errorf("workspace.Fork %q: %w", name, err)
 	}
 	if ws.Overlay() != h.overlay {
-		tb.Fatalf("workspace backend changed for %q: probe overlay=%v, fork overlay=%v", name, h.overlay, ws.Overlay())
+		return fmt.Errorf("workspace backend changed for %q: probe overlay=%v, fork overlay=%v", name, h.overlay, ws.Overlay())
 	}
 	if err := os.WriteFile(filepath.Join(ws.Path(), "sentinel.txt"), []byte("sandbox"), 0o600); err != nil {
-		tb.Fatalf("write child sentinel: %v", err)
+		return fmt.Errorf("write child sentinel: %w", err)
 	}
 	if err := ws.Destroy(h.ctx); err != nil {
-		tb.Fatalf("workspace.Destroy %q: %v", name, err)
+		return fmt.Errorf("workspace.Destroy %q: %w", name, err)
 	}
+	return nil
 }
 
-// BenchmarkIntegrationPlacement measures end-to-end sandbox placements per
-// second: a 32-sibling decision followed by a real workspace fork, write and
-// destroy for every assigned sandbox. The reported overlay metric is 1 when
-// the workspace backend is overlayfs and 0 for the copy fallback. Set
-// CAMBIUM_REQUIRE_OVERLAY=1 to fail unless overlayfs is actually in use.
+// BenchmarkIntegrationPlacement measures aggregate end-to-end sandbox
+// placements per second with GOMAXPROCS workers: each worker runs a 32-sibling
+// placement decision and forks, writes and destroys a real workspace for every
+// assigned sandbox. The reported overlay metric is 1 when the workspace backend
+// is overlayfs and 0 for the copy fallback. Set CAMBIUM_REQUIRE_OVERLAY=1 to
+// fail unless overlayfs is actually in use.
 func BenchmarkIntegrationPlacement(b *testing.B) {
 	h := newForkHarness(b, 32)
 	if want := os.Getenv("CAMBIUM_REQUIRE_OVERLAY"); want == "1" && !h.overlay {
@@ -100,30 +102,43 @@ func BenchmarkIntegrationPlacement(b *testing.B) {
 		backend = "overlayfs"
 	}
 	b.Logf("workspace backend: %s", backend)
-	p := NewPlacer(1_000_000_000, map[string]int64{StageCompile: 1000})
-	out := make([]model.Assignment, len(h.batch))
-	p.Place(h.view, h.batch, out)
-	h.forkAndDestroy(b, "warmup")
-
+	if err := h.forkAndDestroy("warmup"); err != nil {
+		b.Fatal(err)
+	}
 	overlayMetric := 0.0
 	if h.overlay {
 		overlayMetric = 1.0
 	}
+	var workerSeq, total atomic.Int64
 	b.ReportAllocs()
 	b.ResetTimer()
-	placements := 0
-	for i := 0; i < b.N; i++ {
-		assignments := p.Place(h.view, h.batch, out)
-		for j, a := range assignments {
-			if a.Host == model.UnassignedHost {
-				continue
-			}
-			h.forkAndDestroy(b, h.names[j])
-			placements++
+	b.RunParallel(func(pb *testing.PB) {
+		wid := workerSeq.Add(1)
+		p := NewPlacer(1_000_000_000, map[string]int64{StageCompile: 1000})
+		out := make([]model.Assignment, len(h.batch))
+		names := make([]string, len(h.names))
+		for j, name := range h.names {
+			names[j] = fmt.Sprintf("w%d-%s", wid, name)
 		}
-	}
+		p.Place(h.view, h.batch, out)
+		var local int64
+		for pb.Next() {
+			assignments := p.Place(h.view, h.batch, out)
+			for j, a := range assignments {
+				if a.Host == model.UnassignedHost {
+					continue
+				}
+				if err := h.forkAndDestroy(names[j]); err != nil {
+					b.Error(err)
+					return
+				}
+				local++
+			}
+		}
+		total.Add(local)
+	})
 	elapsed := b.Elapsed().Seconds()
 	b.StopTimer()
-	b.ReportMetric(float64(placements)/elapsed, "placements/s")
+	b.ReportMetric(float64(total.Load())/elapsed, "placements/s")
 	b.ReportMetric(overlayMetric, "overlay")
 }
