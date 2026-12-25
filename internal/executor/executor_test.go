@@ -6,6 +6,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"runtime"
 	"strconv"
 	"strings"
 	"testing"
@@ -47,11 +48,17 @@ func main() {
 	case "exit":
 		os.Exit(3)
 	case "sleep":
-		child := exec.Command("/bin/sleep", "30")
+		self, err := os.Executable()
+		if err != nil {
+			os.Exit(4)
+		}
+		child := exec.Command(self, "wait")
 		if err := child.Start(); err != nil {
 			os.Exit(4)
 		}
 		_ = os.WriteFile(os.Args[2], []byte(strconv.Itoa(child.Process.Pid)), 0o600)
+		time.Sleep(30 * time.Second)
+	case "wait":
 		time.Sleep(30 * time.Second)
 	}
 }
@@ -65,6 +72,9 @@ func buildHelper(t *testing.T) string {
 		t.Fatalf("write helper: %v", err)
 	}
 	bin := filepath.Join(dir, "helper")
+	if runtime.GOOS == "windows" {
+		bin += ".exe"
+	}
 	cmd := exec.Command("go", "build", "-o", bin, src)
 	out, err := cmd.CombinedOutput()
 	if err != nil {
@@ -121,11 +131,12 @@ func TestRunRealCompiledCommandWithEnvWhitelist(t *testing.T) {
 
 func TestRunNeverUsesShellInterpolation(t *testing.T) {
 	e := newTestExecutor(t, Config{ID: 1})
-	res, err := e.Run(context.Background(), 1, []string{"/bin/echo", "$(id)", "a;b"})
+	bin := buildHelper(t)
+	res, err := e.Run(context.Background(), 1, []string{bin, "print", "$(id)", "a;b"})
 	if err != nil {
 		t.Fatalf("Run: %v", err)
 	}
-	if got := strings.TrimSpace(string(res.Stdout)); got != "$(id) a;b" {
+	if got := string(res.Stdout); !strings.Contains(got, "args=$(id)|a;b") {
 		t.Fatalf("stdout = %q, want literal argv", got)
 	}
 }
