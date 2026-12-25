@@ -172,6 +172,13 @@ func (c *Controller) Place(ctx context.Context, requestID string, view *model.Cl
 		return nil, errors.New("controller: nil placer")
 	}
 	out := c.placer.Place(view, batch, make([]model.Assignment, len(batch)))
+	if len(view.Hosts) == 0 {
+		// Placer returns the preallocated slice untouched when there are no
+		// hosts; fill it so unadmissible sandboxes get UnassignedHost.
+		for i, sb := range batch {
+			out[i] = model.Assignment{Sandbox: sb.ID, Host: model.UnassignedHost}
+		}
+	}
 	if out == nil {
 		out = []model.Assignment{}
 	}
