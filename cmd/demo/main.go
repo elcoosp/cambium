@@ -289,7 +289,7 @@ func main() {
 	if runtime.GOOS == "windows" {
 		bin += ".exe"
 	}
-	cmd := exec.Command("go", "build", "-o", bin, src)
+	cmd := exec.Command("go", "build", "-o", bin, src) //nolint:gosec // src is a temp file written by this function
 	if out, err := cmd.CombinedOutput(); err != nil {
 		return "", fmt.Errorf("demo: build child: %w: %s", err, out)
 	}
