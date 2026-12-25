@@ -166,6 +166,8 @@ Every performance number in this repository resolves to a row in [`bench/ledger.
 
 ## Design and tracking
 
+- [Production readiness checklist](docs/PRODUCTION_READINESS.md).
+
 - [`ARCHITECTURE.md`](ARCHITECTURE.md): the integrator contract — integration
   surface, cost model, data flow, invariants, live-system lifecycle, failure
   modes and configuration knobs.

@@ -11,7 +11,6 @@ import (
 	"path/filepath"
 	"strings"
 	"sync"
-	"syscall"
 	"testing"
 
 	googoleak "go.uber.org/goleak"
@@ -217,6 +216,9 @@ func TestListSortedAndRemoveFreesQuota(t *testing.T) {
 }
 
 func TestCrashMidWriteLeavesNoVisibleEntry(t *testing.T) {
+	if !crashSignalsSupported() {
+		t.Skip("SIGKILL crash injection is POSIX-only")
+	}
 	root := t.TempDir()
 	payload := []byte("crash-mid-write-payload")
 	cmd := exec.Command(os.Args[0], "-test.run=^TestCrashWriterHelper$", "-test.count=1")
@@ -263,6 +265,9 @@ func TestCrashMidWriteLeavesNoVisibleEntry(t *testing.T) {
 // TestCrashWriterHelper is the subprocess body for the crash test. It dies
 // with SIGKILL after the temp chunk is fsynced and before the rename.
 func TestCrashWriterHelper(t *testing.T) {
+	if !crashSignalsSupported() {
+		t.Skip("SIGKILL crash injection is POSIX-only")
+	}
 	root := os.Getenv("CAMBIUM_CRASH_ROOT")
 	if root == "" {
 		t.Skip("helper only runs as a subprocess")
@@ -273,7 +278,7 @@ func TestCrashWriterHelper(t *testing.T) {
 		os.Exit(2)
 	}
 	s.beforeCommit = func() {
-		_ = syscall.Kill(os.Getpid(), syscall.SIGKILL)
+		killSelf()
 	}
 	_, err = s.Put(context.Background(), []byte("crash-mid-write-payload"))
 	fmt.Fprintf(os.Stderr, "Put returned: %v\n", err)

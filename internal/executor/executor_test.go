@@ -8,7 +8,6 @@ import (
 	"path/filepath"
 	"strconv"
 	"strings"
-	"syscall"
 	"testing"
 	"time"
 
@@ -155,6 +154,9 @@ func TestRunRejectsEmptyCommand(t *testing.T) {
 }
 
 func TestRunCancellationKillsProcessGroup(t *testing.T) {
+	if !processSignalsSupported() {
+		t.Skip("process-group signals are POSIX-only")
+	}
 	bin := buildHelper(t)
 	e := newTestExecutor(t, Config{ID: 1})
 	pidFile := filepath.Join(t.TempDir(), "child.pid")
@@ -196,7 +198,7 @@ func TestRunCancellationKillsProcessGroup(t *testing.T) {
 	// Both the helper and its child sleep must be gone (process-group kill).
 	deadline = time.Now().Add(15 * time.Second)
 	for time.Now().Before(deadline) {
-		if err := syscall.Kill(childPID, 0); errors.Is(err, syscall.ESRCH) {
+		if !processAlive(childPID) {
 			return
 		}
 		time.Sleep(10 * time.Millisecond)
@@ -232,6 +234,9 @@ func TestRunTruncatesLargeOutput(t *testing.T) {
 }
 
 func TestRunWithLeaseSelfStopsOnExpiry(t *testing.T) {
+	if !processSignalsSupported() {
+		t.Skip("process-group signals are POSIX-only")
+	}
 	bin := buildHelper(t)
 	e := newTestExecutor(t, Config{ID: 1})
 	pidFile := filepath.Join(t.TempDir(), "child.pid")
@@ -277,7 +282,7 @@ func TestRunWithLeaseSelfStopsOnExpiry(t *testing.T) {
 
 	deadline = time.Now().Add(15 * time.Second)
 	for time.Now().Before(deadline) {
-		if err := syscall.Kill(childPID, 0); errors.Is(err, syscall.ESRCH) {
+		if !processAlive(childPID) {
 			return
 		}
 		time.Sleep(10 * time.Millisecond)
