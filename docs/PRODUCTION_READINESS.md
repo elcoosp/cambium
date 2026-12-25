@@ -75,7 +75,9 @@ workflow that proves it; nothing here is a prose-only claim.
 - [x] Builds for linux/amd64, linux/arm64, darwin/arm64, windows/amd64
       (`GOOS`/`GOARCH` builds and Windows/Linux-arm64 test compilation).
 - [x] CI matrix job `cross` runs `go build`, `go vet`, `go test` on
-      `ubuntu-latest`, `ubuntu-24.04-arm`, `macos-14`, `windows-latest`.
+      `ubuntu-latest`, `ubuntu-24.04-arm`, `macos-15`, `windows-latest` — all green.
+- [x] CI job `cross-build` compiles full test binaries for linux/amd64,
+      linux/arm64, darwin/arm64 and windows/amd64.
 - [x] Platform-specific paths: Linux cgroup v2/overlayfs/UDS peer-cred behind
       build tags with non-Linux fallbacks; POSIX process-group and SIGKILL tests
       skip on Windows.
