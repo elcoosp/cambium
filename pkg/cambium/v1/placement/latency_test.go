@@ -38,11 +38,13 @@ func TestPlaceLatencyOpenLoop(t *testing.T) {
 		t.Skip("open-loop latency harness skipped in -short")
 	}
 	const (
-		decisions = 1000
-		interval  = 2 * time.Millisecond
-		threshold = time.Millisecond
-		spin      = 750 * time.Microsecond
-		noiseN    = 250
+		decisions    = 1000
+		interval     = 2 * time.Millisecond
+		threshold    = time.Millisecond
+		p50Threshold = 500 * time.Microsecond
+		p999Limit    = 2 * time.Millisecond
+		spin         = 750 * time.Microsecond
+		noiseN       = 250
 	)
 	runtime.LockOSThread()
 	defer runtime.UnlockOSThread()
@@ -109,8 +111,14 @@ func TestPlaceLatencyOpenLoop(t *testing.T) {
 	t.Logf("open-loop Place 32 siblings x 100 hosts over %d decisions at %s interval", decisions, interval)
 	t.Logf("latency from intended send time: p50=%s p99=%s p999=%s max=%s", p50, p99, p999, maxLatency)
 	t.Logf("pure decision service time: p50=%s p99=%s p999=%s max=%s", sp50, sp99, sp999, maxService)
+	if sp50 >= p50Threshold {
+		t.Fatalf("p50 placement decision service time = %s, want < %s", sp50, p50Threshold)
+	}
 	if sp99 >= threshold {
 		t.Fatalf("p99 placement decision service time = %s, want < %s", sp99, threshold)
+	}
+	if sp999 >= p999Limit {
+		t.Fatalf("p999 placement decision service time = %s, want < %s", sp999, p999Limit)
 	}
 	if noiseP99 >= threshold {
 		t.Skipf("open-loop assertion skipped: calibrated no-op host scheduler/timer baseline p99=%s (p50=%s) exceeds %s; pure decision service time p99=%s < %s",

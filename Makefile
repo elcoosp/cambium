@@ -1,4 +1,4 @@
-.PHONY: all check fmt fmt-fix vet lint test vuln build demo eval calibrate calibrate-smoke simtoreal apidocs apidocs-check clean
+.PHONY: all check fmt fmt-fix vet lint test vuln build demo eval calibrate calibrate-smoke simtoreal perf-gate apidocs apidocs-check claims clean
 
 all: check
 
@@ -38,6 +38,9 @@ calibrate-smoke:
 
 simtoreal:
 	go run ./tools/simtoreal
+
+perf-gate:
+	go test -count=1 -run '^(TestPlaceZeroAllocs|TestPlaceLatencyOpenLoop|TestIntegrationPlacementSLO)$' -v ./pkg/cambium/v1/placement/
 
 check: fmt vet lint test vuln claims apidocs-check
 
