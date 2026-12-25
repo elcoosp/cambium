@@ -83,7 +83,7 @@ go run ./cmd/cambium-explain -seed 1 -fanout 2 -depth 2 -sandbox 4 -json
 
 ## Performance claims
 
-Every performance number in this repository resolves to a row in [`bench/ledger.jsonl`](bench/) with raw output under `bench/raw/`. The placement hot path is gated by `testing.AllocsPerRun` (zero allocations after warm-up) and benchmarked against the committed map-based baseline; see the ledger rows `place-32x100-baseline` and `place-32x100-interned`.
+Every performance number in this repository resolves to a row in [`bench/ledger.jsonl`](bench/) with raw output under `bench/raw/`. The placement hot path is gated by `testing.AllocsPerRun` (zero allocations after warm-up) and benchmarked against the committed map-based baseline; see the ledger rows `place-32x100-baseline` and `place-32x100-interned`. Public-API SLOs, the integration overlayfs placement rate and the `make perf-gate` regression gate are documented in [`docs/SLO.md`](docs/SLO.md); the public path currently measures 145.625 µs p99 <!-- claim:place-public-latency-p99 --> with 0 allocs/op <!-- claim:place-public-zero-allocs -->.
 
 ## Design and tracking
 

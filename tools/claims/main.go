@@ -27,7 +27,7 @@ type ledgerRow struct {
 var (
 	claimMarker = regexp.MustCompile(`<!--\s*claim:([a-zA-Z0-9._-]+)\s*-->`)
 	claimNumber = regexp.MustCompile(`\b\d+(?:[.,]\d+)?\s*(?:%|M events/s|events/s|ms|µs|ns/op|allocations?|x faster)\b`)
-	docFiles    = []string{"README.md", "FAILURE_TRADEOFFS.md"}
+	docFiles    = []string{"README.md", "FAILURE_TRADEOFFS.md", filepath.Join("docs", "SLO.md")}
 	ledgerFile  = filepath.Join("bench", "ledger.jsonl")
 )
 
