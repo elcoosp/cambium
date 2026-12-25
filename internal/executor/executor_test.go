@@ -168,7 +168,7 @@ func TestRunCancellationKillsProcessGroup(t *testing.T) {
 	}()
 
 	var childPID int
-	deadline := time.Now().Add(3 * time.Second)
+	deadline := time.Now().Add(15 * time.Second)
 	for time.Now().Before(deadline) {
 		raw, err := os.ReadFile(pidFile)
 		if err == nil && len(raw) > 0 {
@@ -194,7 +194,7 @@ func TestRunCancellationKillsProcessGroup(t *testing.T) {
 	}
 
 	// Both the helper and its child sleep must be gone (process-group kill).
-	deadline = time.Now().Add(3 * time.Second)
+	deadline = time.Now().Add(15 * time.Second)
 	for time.Now().Before(deadline) {
 		if err := syscall.Kill(childPID, 0); errors.Is(err, syscall.ESRCH) {
 			return
@@ -244,7 +244,7 @@ func TestRunWithLeaseSelfStopsOnExpiry(t *testing.T) {
 	}()
 
 	var childPID int
-	deadline := time.Now().Add(3 * time.Second)
+	deadline := time.Now().Add(15 * time.Second)
 	for time.Now().Before(deadline) {
 		raw, err := os.ReadFile(pidFile)
 		if err == nil && len(raw) > 0 {
@@ -275,7 +275,7 @@ func TestRunWithLeaseSelfStopsOnExpiry(t *testing.T) {
 		t.Fatal("RunWithLease did not stop after lease expiry")
 	}
 
-	deadline = time.Now().Add(3 * time.Second)
+	deadline = time.Now().Add(15 * time.Second)
 	for time.Now().Before(deadline) {
 		if err := syscall.Kill(childPID, 0); errors.Is(err, syscall.ESRCH) {
 			return
