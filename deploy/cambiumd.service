@@ -1,0 +1,55 @@
+[Unit]
+Description=Cambium control-plane daemon
+Documentation=https://github.com/elcoosp/cambium
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=exec
+User=cambium
+Group=cambium
+EnvironmentFile=-/etc/cambium/cambiumd.env
+ExecStart=/usr/local/bin/cambiumd --config /etc/cambium/cambiumd.yaml
+Restart=on-failure
+RestartSec=2s
+KillSignal=SIGTERM
+TimeoutStopSec=30s
+
+# Writable state: /var/lib/cambium (StateDirectory) and /run/cambium for the
+# Unix socket (RuntimeDirectory). Everything else is read-only.
+StateDirectory=cambium
+RuntimeDirectory=cambium
+RuntimeDirectoryMode=0750
+ReadWritePaths=/var/lib/cambium /run/cambium
+UMask=0077
+LimitNOFILE=65536
+
+# Hardening. The daemon needs no Linux capabilities: bind a privileged port
+# through a socket unit or reverse proxy if required.
+NoNewPrivileges=true
+CapabilityBoundingSet=
+AmbientCapabilities=
+PrivateTmp=true
+PrivateDevices=true
+ProtectSystem=strict
+ProtectHome=true
+ProtectProc=invisible
+ProcSubset=pid
+ProtectKernelTunables=true
+ProtectKernelModules=true
+ProtectKernelLogs=true
+ProtectControlGroups=true
+ProtectClock=true
+ProtectHostname=true
+RestrictAddressFamilies=AF_INET AF_INET6 AF_UNIX
+RestrictNamespaces=true
+RestrictRealtime=true
+RestrictSUIDSGID=true
+LockPersonality=true
+MemoryDenyWriteExecute=true
+SystemCallArchitectures=native
+SystemCallFilter=@system-service
+DevicePolicy=closed
+
+[Install]
+WantedBy=multi-user.target
