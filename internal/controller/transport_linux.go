@@ -19,9 +19,15 @@ import (
 func PeerCredSupported() bool { return true }
 
 // ServeUnix serves the controller API on a Unix domain socket, accepting only
-// connections whose SO_PEERCRED uid equals allowedUID. No unauthenticated
-// placement or lease call reaches the service.
+// connections whose SO_PEERCRED uid equals allowedUID, with default shutdown
+// options. No unauthenticated placement or lease call reaches the service.
 func ServeUnix(ctx context.Context, socketPath string, allowedUID uint32, ctrl *Controller) error {
+	return ServeUnixWithOptions(ctx, socketPath, allowedUID, ctrl, ServerOptions{})
+}
+
+// ServeUnixWithOptions is ServeUnix with configurable drain, logger and
+// health reporting.
+func ServeUnixWithOptions(ctx context.Context, socketPath string, allowedUID uint32, ctrl *Controller, opts ServerOptions) error {
 	if err := os.Remove(socketPath); err != nil && !os.IsNotExist(err) {
 		return fmt.Errorf("controller: remove stale socket: %w", err)
 	}
@@ -35,10 +41,12 @@ func ServeUnix(ctx context.Context, socketPath string, allowedUID uint32, ctrl *
 	}
 	defer func() { _ = os.Remove(socketPath) }()
 
+	opts = opts.withDefaults()
 	authLis := &peerCredListener{Listener: lis, uid: allowedUID}
 	srv := grpc.NewServer(serverOptions()...)
+	opts.Health.register(srv)
 	cambiumv1.RegisterCambiumServer(srv, NewServer(ctrl))
-	return serveWithShutdown(ctx, srv, authLis)
+	return serveWithShutdown(ctx, srv, authLis, opts)
 }
 
 type peerCredListener struct {

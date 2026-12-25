@@ -1,0 +1,11 @@
+.git
+.github
+.cambium
+bin
+demo
+*.prof
+*.pfb
+*.test
+bench/raw
+docs/figures
+milestones
