@@ -1,0 +1,9 @@
+=== RUN   TestPlaceLatencyOpenLoop
+    latency_test.go:67: calibrated no-op loop baseline: p50=3.2165ms p99=36.761292ms over 250 samples
+    latency_test.go:111: open-loop Place 32 siblings x 100 hosts over 1000 decisions at 2ms interval
+    latency_test.go:112: latency from intended send time: p50=7.599833ms p99=47.824208ms p999=56.061166ms max=56.061166ms
+    latency_test.go:113: pure decision service time: p50=61.084µs p99=145.625µs p999=200.208µs max=200.208µs
+    latency_test.go:124: open-loop assertion skipped: calibrated no-op host scheduler/timer baseline p99=36.761292ms (p50=3.2165ms) exceeds 1ms; pure decision service time p99=145.625µs < 1ms
+--- SKIP: TestPlaceLatencyOpenLoop (6.29s)
+PASS
+ok  	github.com/elcoosp/cambium/pkg/cambium/v1/placement	6.522s

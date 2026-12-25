@@ -1,0 +1,42 @@
+goos: darwin
+goarch: arm64
+pkg: github.com/elcoosp/cambium/internal/placement
+cpu: Apple M4
+               │ bench/raw/placement_bench_baseline_91fdb55.txt │
+               │                     sec/op                     │
+Place32x100-10                                     26.72m ± 35%
+PlaceSmall-10                                      33.59µ ± 57%
+geomean                                            947.3µ
+
+               │ bench/raw/placement_bench_baseline_91fdb55.txt │
+               │                      B/op                      │
+Place32x100-10                                     9.876Mi ± 0%
+PlaceSmall-10                                      5.969Ki ± 0%
+geomean                                            245.7Ki
+
+               │ bench/raw/placement_bench_baseline_91fdb55.txt │
+               │                   allocs/op                    │
+Place32x100-10                                      29.08k ± 0%
+PlaceSmall-10                                        62.00 ± 0%
+geomean                                             1.343k
+
+pkg: github.com/elcoosp/cambium/pkg/cambium/v1/placement
+               │ bench/raw/placement_bench_f5c2ab1.txt │
+               │                sec/op                 │
+Place32x100-10                            2.150m ± 32%
+PlaceSmall-10                             25.63µ ± 31%
+geomean                                   234.7µ
+
+               │ bench/raw/placement_bench_f5c2ab1.txt │
+               │                 B/op                  │
+Place32x100-10                           102.5 ± 83%
+PlaceSmall-10                            0.000 ±  0%
+geomean                                              ¹
+¹ summaries must be >0 to compute geomean
+
+               │ bench/raw/placement_bench_f5c2ab1.txt │
+               │               allocs/op               │
+Place32x100-10                            0.000 ± 0%
+PlaceSmall-10                             0.000 ± 0%
+geomean                                              ¹
+¹ summaries must be >0 to compute geomean
