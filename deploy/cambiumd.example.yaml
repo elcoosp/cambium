@@ -1,0 +1,35 @@
+# Cambium daemon configuration. Decoding is strict: unknown fields are an error.
+#
+# Exactly one listener is required: `transport.listen` (mutual TLS) or
+# `transport.unix_socket` (Linux SO_PEERCRED). CLI flags override file values.
+
+transport:
+  listen: "0.0.0.0:7443"
+  # unix_socket: /run/cambium/controller.sock
+  # allowed_uid: 1000
+
+  tls:
+    cert: /etc/cambium/tls/server.crt
+    key: /etc/cambium/tls/server.key
+    client_ca: /etc/cambium/tls/clients-ca.crt
+    reload_interval: 5s
+
+# Default lease TTL when a caller sends zero.
+lease_duration: 30s
+
+# On SIGTERM/SIGINT the daemon flips readiness to NOT_SERVING, stops accepting
+# new RPCs, lets in-flight RPCs finish for up to drain_timeout, then cancels
+# the rest.
+drain_timeout: 15s
+
+log:
+  level: info # debug, info, warn, error
+  format: json # json or text
+
+# Optional HTTP probe endpoint. Empty disables it.
+health:
+  listen: "127.0.0.1:9090"
+
+controller:
+  id: 1
+  max_placement_records: 1024

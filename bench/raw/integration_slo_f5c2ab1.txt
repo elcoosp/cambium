@@ -1,0 +1,6 @@
+=== RUN   TestIntegrationPlacementSLO
+    integration_slo_test.go:70: integration placement + overlayfs fork over 100 samples
+    integration_slo_test.go:71: thread-CPU service time per placement: p50=117.287µs p99=352.837µs p999=352.837µs (per-core rate=8526 placements/s, 10-core capacity=85261 placements/s)
+--- PASS: TestIntegrationPlacementSLO (7.18s)
+PASS
+ok  	github.com/elcoosp/cambium/pkg/cambium/v1/placement	7.178s

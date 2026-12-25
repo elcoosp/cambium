@@ -63,16 +63,16 @@ kill still apply.
 | Executor output is bounded | Checked | `limitedBuffer` above. |
 | Transfer is bounded and checksums every byte | Checked | `Fetcher.MaxBytes` (default 1 GiB) rejects oversized streams with `ErrLayerTooLarge`; SHA-256 verified before returning; `TestFetchRejectsLayerOverMaxBytes`. |
 | gRPC message size bounded | Checked | `MaxMessageBytes` above. |
-| Parsers are fuzzed | Checked | CB-P5-03: trace, slowdown document, digest, gRPC PlaceRequest decode, admission; seeds + nightly workflow. |
+| Parsers are fuzzed | Checked | CB-P5-03 plus W3: trace, slowdown document, digest, admission, and the controller gRPC surface (`FuzzClusterFromProto`, `FuzzPlaceEndpoint`, `FuzzLeaseEndpoints`, `FuzzReportState`, `FuzzAPIResponseDecode` in `internal/controller/fuzz_test.go`) with committed seeds under `internal/controller/testdata/fuzz/`; nightly runs each target for 10m. |
 | Executor env names validated | Checked | `NewExecutor` rejects empty or `=`/NUL names. |
 
 ## 5. Logging, secrets and dependencies
 
 | Check | Status | Evidence |
 |---|---|---|
-| Structured logging, no hot-path logging | Checked | Library packages import no logger; `cmd/cambiumd` is the only `log/slog` user and logs two startup lines with `slog.NewJSONHandler` (`cmd/cambiumd/main.go:59`). |
-| No secrets logged | Checked | Logged fields are socket path, UID, listen address; executor env values are never included in logs or errors. |
-| `govulncheck` runs in CI with pinned tool versions | Checked | `.github/workflows/ci.yml` pins Go 1.27.5, golangci-lint `v2.16.0`, and `golang.org/x/vuln/cmd/govulncheck@v1.11.0`. |
+| Structured logging, no hot-path logging | Checked | Library packages import no logger; `cmd/cambiumd` is the only `log/slog` user. Level and JSON/text handler are configurable (`internal/daemon/config.go:NewLogger`), and lifecycle events (start, shutdown/drain, TLS reload) are logged as structured fields (`cmd/cambiumd/main.go`, `internal/controller/transport.go`). |
+| No secrets logged | Checked | Logged fields are socket path, UID, listen address, drain timeout, version and certificate file paths; certificate/key contents, executor env values and lease payloads are never logged. |
+| `govulncheck` and `gosec` run in CI with pinned tool versions | Checked | `.github/workflows/ci.yml` pins Go 1.27.5, golangci-lint `v2.16.0`, gosec `v2.31.0` and `golang.org/x/vuln/cmd/govulncheck@v1.11.0`; `tools/security/check.sh` runs the same surface locally. SBOM generation runs in the CI `sbom` job. |
 
 ## Scope and non-goals
 
@@ -82,3 +82,19 @@ kill still apply.
 - `internal/chaos`'s optional tc netem partition is opt-in
   (`CAMBIUM_CHAOS_TC_IFACE`) and requires `CAP_NET_ADMIN`; default chaos runs use
   the unprivileged TCP proxy.
+
+## 6. Daemon hardening and certificate rotation (W2/W3)
+
+| Check | Status | Evidence |
+|---|---|---|
+| Config file is strict YAML with validation | Checked | `internal/daemon/config.go`: `yaml.Decoder.KnownFields(true)` rejects unknown fields; `Validate` rejects both/neither listener, unreadable or non-regular cert/key/CA paths, non-positive `lease_duration`/`drain_timeout`/`reload_interval`, invalid log level/format, bad listen addresses and negative placement bounds. `internal/daemon/config_test.go`, example `deploy/cambiumd.example.yaml`. |
+| Daemon logs are structured and configurable | Checked | `internal/daemon/config.go:NewLogger`; no `fmt.Printf` in the daemon path; startup/drain/reload events use `log/slog` with fields (no cert or key bytes). |
+| Graceful shutdown drains in-flight RPCs | Checked | `internal/controller/transport.go`: readiness flips to NOT_SERVING, `GracefulStop` runs for up to `DrainTimeout`, then `Stop` cancels survivors. `TestGracefulShutdownDrainsInFlightRPC`, `TestDrainTimeoutCancelsInFlightRPC` (`shutdown_test.go`). |
+| gRPC and HTTP health/readiness | Checked | `internal/controller/health.go`: `grpc.health.v1.Health` for `""` and `cambium.v1.Cambium`, plus HTTP `/healthz` (200 while alive) and `/readyz` (200 ready, 503 draining). `TestGRPCHealthReflectsReadiness`, `TestHealthHTTPHandler`. Semantics in `docs/RUNBOOK.md`. |
+| Server cert/key and client CA rotate without restart | Checked | `internal/controller/certreload.go`: files are polled/parsed as a bundle and swapped atomically; `GetConfigForClient` selects current material per handshake; failed reload keeps old material. `TestReloadableServerTLSRotatesWithoutRestart` proves new connections use the new cert/CA, old-CA connections are rejected and pre-rotation connections keep working. `TestReloadableTLSWatchDetectsFileChanges`, `TestReloadableTLSKeepsOldMaterialOnParseError`. |
+| Client-side rotation | Checked | `ReloadableClientTLS` + `DialReloadableMutualTLS` load current client cert and server CA per new connection; `TestDialReloadableMutualTLSRotatesClientAndServer`. |
+| Fuzzing covers the gRPC API and controller state machine | Checked | `internal/controller/fuzz_test.go`: arbitrary bytes into `Place`, `GrantLease`, `RenewLease`, `RevokeLease`, `SubmitResult`, `ReportState`, plus response decoding. Invariants include assignment count/host validity, non-negative reasons, lease/epoch fencing and idempotency. Locally run for 65s each (see `docs/STATUS.md`). |
+| Fuzzing found an empty-host assignment bug | Fixed | `Controller.Place` now fills unadmissible assignments with `UnassignedHost` when the request has no hosts instead of returning zero host 0 (`controller.go`); regression seed `internal/controller/testdata/fuzz/FuzzPlaceEndpoint/9fd10f3ac1ce32b6`. |
+| systemd and container hardening | Checked | `deploy/cambiumd.service` (dedicated user, `NoNewPrivileges`, empty capability set, read-only filesystem, syscall allow-list), root `Dockerfile` (static `CGO_ENABLED=0` binary, distroless non-root 65532), `.dockerignore`. |
+| Multi-tenant threat model | Present | `docs/THREAT_MODEL.md`: assets, actors, trust boundaries, isolation assumptions, risks/mitigations, explicit risk acceptances. |
+| Release image workflow | Present | `.github/workflows/release.yml` builds and pushes `ghcr.io/elcoosp/cambium` on `v*` tags using `GITHUB_TOKEN` and buildx (amd64 + arm64). |

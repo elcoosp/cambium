@@ -9,10 +9,10 @@ import (
 	"io"
 	"os"
 
-	"github.com/elcoosp/cambium/internal/model"
-	"github.com/elcoosp/cambium/internal/placement"
 	"github.com/elcoosp/cambium/internal/sim"
-	"github.com/elcoosp/cambium/internal/trace"
+	"github.com/elcoosp/cambium/pkg/cambium/v1/model"
+	"github.com/elcoosp/cambium/pkg/cambium/v1/placement"
+	"github.com/elcoosp/cambium/pkg/cambium/v1/trace"
 )
 
 type options struct {

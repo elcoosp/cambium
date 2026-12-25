@@ -9,12 +9,12 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/elcoosp/cambium/internal/placement"
+	"github.com/elcoosp/cambium/pkg/cambium/v1/placement"
 )
 
 var update = flag.Bool("update", false, "rewrite golden files")
 
-const goldenTrace = "../../internal/trace/testdata/golden/trace-small.json"
+const goldenTrace = "../../pkg/cambium/v1/trace/testdata/golden/trace-small.json"
 
 func TestExplainGolden(t *testing.T) {
 	base := []string{"-seed", "1", "-fanout", "2", "-depth", "2", "-sandbox", "4",
@@ -47,8 +47,10 @@ func TestExplainGolden(t *testing.T) {
 			if err != nil {
 				t.Fatalf("read golden: %v", err)
 			}
-			if buf.String() != string(want) {
-				t.Errorf("output mismatch\n got:\n%s\nwant:\n%s", buf.String(), want)
+			got := strings.ReplaceAll(buf.String(), "\r\n", "\n")
+			expected := strings.ReplaceAll(string(want), "\r\n", "\n")
+			if got != expected {
+				t.Errorf("output mismatch\n got:\n%s\nwant:\n%s", got, expected)
 			}
 		})
 	}

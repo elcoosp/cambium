@@ -1,0 +1,9 @@
+goos: linux
+goarch: arm64
+pkg: github.com/elcoosp/cambium/pkg/cambium/v1/placement
+BenchmarkIntegrationPlacement-10    	     100	  37361017 ns/op	         1.000 overlay	       856.5 placements/s	  172830 B/op	    2798 allocs/op
+--- BENCH: BenchmarkIntegrationPlacement-10
+    integration_bench_test.go:104: workspace backend: overlayfs
+    integration_bench_test.go:104: workspace backend: overlayfs
+PASS
+ok  	github.com/elcoosp/cambium/pkg/cambium/v1/placement	3.976s

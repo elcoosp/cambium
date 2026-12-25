@@ -17,9 +17,9 @@ import (
 
 	"github.com/elcoosp/cambium/internal/clock"
 	"github.com/elcoosp/cambium/internal/controller"
-	"github.com/elcoosp/cambium/internal/model"
-	"github.com/elcoosp/cambium/internal/placement"
-	"github.com/elcoosp/cambium/internal/trace"
+	"github.com/elcoosp/cambium/pkg/cambium/v1/model"
+	"github.com/elcoosp/cambium/pkg/cambium/v1/placement"
+	"github.com/elcoosp/cambium/pkg/cambium/v1/trace"
 )
 
 // FailureType is the kind of failure injected into a run.
@@ -390,4 +390,19 @@ func LayerDigest(data []byte) model.LayerID {
 // Root returns the scenario temp root; used by failure implementations.
 func (s *scenario) subdir(name string) string {
 	return filepath.Join(s.root, name)
+}
+
+// SupportedFailures returns the failure types this platform can inject.
+func SupportedFailures() []FailureType {
+	if SignalsSupported() {
+		return AllFailures
+	}
+	out := make([]FailureType, 0, len(AllFailures))
+	for _, f := range AllFailures {
+		if f == FailureKill || f == FailureSIGSTOP {
+			continue
+		}
+		out = append(out, f)
+	}
+	return out
 }

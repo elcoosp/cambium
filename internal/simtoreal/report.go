@@ -16,8 +16,8 @@ import (
 
 	"github.com/elcoosp/cambium/internal/sim"
 	"github.com/elcoosp/cambium/internal/slowdown"
-	"github.com/elcoosp/cambium/internal/trace"
 	"github.com/elcoosp/cambium/internal/workload"
+	"github.com/elcoosp/cambium/pkg/cambium/v1/trace"
 )
 
 // Config controls one sim-to-real measurement campaign.

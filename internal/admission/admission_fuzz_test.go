@@ -3,8 +3,8 @@ package admission
 import (
 	"testing"
 
-	"github.com/elcoosp/cambium/internal/model"
-	"github.com/elcoosp/cambium/internal/placement"
+	"github.com/elcoosp/cambium/pkg/cambium/v1/model"
+	"github.com/elcoosp/cambium/pkg/cambium/v1/placement"
 )
 
 func FuzzAdmit(f *testing.F) {

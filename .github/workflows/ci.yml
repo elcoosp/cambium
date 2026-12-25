@@ -15,11 +15,14 @@ jobs:
       - run: test -z "$(gofmt -l .)"
       - uses: golangci/golangci-lint-action@v8
         with: { version: v2.16.0, install-mode: goinstall }
+      - run: go run github.com/securego/gosec/v2/cmd/gosec@v2.31.0 -quiet -exclude-generated ./api/... ./cmd/cambiumd/... ./internal/controller/... ./internal/daemon/...
       - run: go test -race -count=2 ./...
+      - run: make perf-gate
       - run: go test -run=^Fuzz ./...  # fuzz seed corpora, fast
-      - run: go test -run=^$ -fuzz=^FuzzParseTrace$ -fuzztime=10s ./internal/trace  # short smoke; nightly.yml runs every target for 10m
+      - run: go test -run=^$ -fuzz=^FuzzParseTrace$ -fuzztime=10s ./pkg/cambium/v1/trace  # short smoke; nightly.yml runs every target for 10m
       - run: go run golang.org/x/vuln/cmd/govulncheck@v1.11.0 ./...
       - run: go run ./tools/claims
+      - run: go run ./tools/apidocs -check
   eval-smoke:
     runs-on: ubuntu-latest
     steps:
@@ -28,3 +31,43 @@ jobs:
         with: { go-version: '1.27.5', cache: true }
       - run: go run ./cmd/cambium-sim -seeds 1 -fanout 4 -depth 2
       - run: make calibrate-smoke
+  sbom:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: anchore/sbom-action@v0
+        with:
+          path: .
+          format: spdx-json
+          output-file: cambium.spdx.json
+          artifact-name: cambium-sbom
+          upload-artifact: true
+  cross:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, ubuntu-24.04-arm, macos-15, windows-latest]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with: { go-version: '1.27.5', cache: true }
+      - run: go build ./...
+      - run: go vet ./...
+      - run: go test -timeout 3m -count=1 ./...
+  cross-build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with: { go-version: '1.27.5', cache: true }
+      # Compile the full test binaries (not just libraries) for every target
+      # platform; macOS-arm64 tests execute in the macos-15 matrix job and on
+      # the maintainer's darwin/arm64 host.
+      - run: |
+          for target in "linux amd64" "linux arm64" "darwin arm64" "windows amd64"; do
+            set -- $target
+            echo "== test compile $1/$2"
+            GOOS=$1 GOARCH=$2 go test -exec=/bin/true -count=1 ./...
+          done

@@ -13,3 +13,8 @@ func PeerCredSupported() bool { return false }
 func ServeUnix(_ context.Context, _ string, _ uint32, _ *Controller) error {
 	return ErrPeerCredUnsupported
 }
+
+// ServeUnixWithOptions is unsupported off Linux, like ServeUnix.
+func ServeUnixWithOptions(_ context.Context, _ string, _ uint32, _ *Controller, _ ServerOptions) error {
+	return ErrPeerCredUnsupported
+}

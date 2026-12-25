@@ -7,7 +7,7 @@ import (
 
 	googoleak "go.uber.org/goleak"
 
-	"github.com/elcoosp/cambium/internal/model"
+	"github.com/elcoosp/cambium/pkg/cambium/v1/model"
 )
 
 func TestMain(m *testing.M) {
@@ -16,7 +16,7 @@ func TestMain(m *testing.M) {
 
 func TestFailureTypesPass(t *testing.T) {
 	ctx := context.Background()
-	for _, failure := range AllFailures {
+	for _, failure := range SupportedFailures() {
 		for seed := int64(0); seed < 4; seed++ {
 			res := Run(ctx, seed, failure)
 			if !res.Passed {
@@ -31,7 +31,7 @@ func TestFailureTypesPass(t *testing.T) {
 
 func TestSeedReproducible(t *testing.T) {
 	ctx := context.Background()
-	for _, failure := range AllFailures {
+	for _, failure := range SupportedFailures() {
 		a := Run(ctx, 11, failure)
 		b := Run(ctx, 11, failure)
 		if !a.Passed || !b.Passed {
@@ -78,6 +78,10 @@ func TestSeeded500(t *testing.T) {
 		seeds[i] = int64(i)
 	}
 	outcomes := RunAll(context.Background(), seeds)
+	supported := SupportedFailures()
+	if len(supported) != len(AllFailures) {
+		t.Skipf("platform supports %d/%d failure types; skipping the 4x125 gate", len(supported), len(AllFailures))
+	}
 	passed := 0
 	for _, res := range outcomes {
 		if res.Passed {

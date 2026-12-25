@@ -14,7 +14,7 @@ import (
 	"time"
 
 	"github.com/elcoosp/cambium/internal/clock"
-	"github.com/elcoosp/cambium/internal/model"
+	"github.com/elcoosp/cambium/pkg/cambium/v1/model"
 )
 
 // Sentinel errors returned by Fetch.

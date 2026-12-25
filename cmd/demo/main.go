@@ -9,7 +9,9 @@ import (
 	"fmt"
 	"io"
 	"os"
+	"os/exec"
 	"path/filepath"
+	"runtime"
 	"sort"
 	"strconv"
 	"strings"
@@ -17,10 +19,10 @@ import (
 
 	"github.com/elcoosp/cambium/internal/executor"
 	"github.com/elcoosp/cambium/internal/layerstore"
-	"github.com/elcoosp/cambium/internal/model"
-	"github.com/elcoosp/cambium/internal/placement"
 	"github.com/elcoosp/cambium/internal/sim"
-	"github.com/elcoosp/cambium/internal/trace"
+	"github.com/elcoosp/cambium/pkg/cambium/v1/model"
+	"github.com/elcoosp/cambium/pkg/cambium/v1/placement"
+	"github.com/elcoosp/cambium/pkg/cambium/v1/trace"
 )
 
 const (
@@ -244,12 +246,52 @@ func runExecutor(ctx context.Context, sandboxID model.SandboxID) (string, error)
 	if err != nil {
 		return "", fmt.Errorf("demo: executor: %w", err)
 	}
-	ctx, cancel := context.WithTimeout(ctx, 10*time.Second)
+	ctx, cancel := context.WithTimeout(ctx, 30*time.Second)
 	defer cancel()
-	argv := []string{"/bin/sh", "-c", `printf 'sandbox %s ready' "$1"`, "cambium-demo", strconv.FormatUint(uint64(sandboxID), 10)}
+	helper, err := buildDemoChild(dir)
+	if err != nil {
+		return "", err
+	}
+	argv := []string{helper, strconv.FormatUint(uint64(sandboxID), 10)}
 	res, err := ex.Run(ctx, uint64(sandboxID), argv)
 	if err != nil {
 		return "", fmt.Errorf("demo: executor run: %w", err)
 	}
 	return fmt.Sprintf("exit=%d stdout=%q stderr=%q", res.ExitCode, strings.TrimSpace(string(res.Stdout)), strings.TrimSpace(string(res.Stderr))), nil
+}
+
+// buildDemoChild compiles a portable helper that prints "sandbox <id> ready".
+func buildDemoChild(dir string) (string, error) {
+	srcDir := filepath.Join(dir, "child")
+	if err := os.MkdirAll(srcDir, 0o750); err != nil {
+		return "", fmt.Errorf("demo: child dir: %w", err)
+	}
+	src := filepath.Join(srcDir, "main.go")
+	const code = `package main
+
+import (
+	"fmt"
+	"os"
+)
+
+func main() {
+	id := "?"
+	if len(os.Args) > 1 {
+		id = os.Args[1]
+	}
+	fmt.Printf("sandbox %s ready", id)
+}
+`
+	if err := os.WriteFile(src, []byte(code), 0o600); err != nil {
+		return "", fmt.Errorf("demo: child source: %w", err)
+	}
+	bin := filepath.Join(srcDir, "child")
+	if runtime.GOOS == "windows" {
+		bin += ".exe"
+	}
+	cmd := exec.Command("go", "build", "-o", bin, src) //nolint:gosec // src is a temp file written by this function
+	if out, err := cmd.CombinedOutput(); err != nil {
+		return "", fmt.Errorf("demo: build child: %w: %s", err, out)
+	}
+	return bin, nil
 }

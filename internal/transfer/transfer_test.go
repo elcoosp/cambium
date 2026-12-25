@@ -13,7 +13,7 @@ import (
 	googoleak "go.uber.org/goleak"
 
 	"github.com/elcoosp/cambium/internal/clock"
-	"github.com/elcoosp/cambium/internal/model"
+	"github.com/elcoosp/cambium/pkg/cambium/v1/model"
 )
 
 func TestMain(m *testing.M) {

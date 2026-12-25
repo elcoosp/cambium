@@ -12,8 +12,8 @@ import (
 	"time"
 
 	"github.com/elcoosp/cambium/internal/clock"
-	"github.com/elcoosp/cambium/internal/model"
-	"github.com/elcoosp/cambium/internal/placement"
+	"github.com/elcoosp/cambium/pkg/cambium/v1/model"
+	"github.com/elcoosp/cambium/pkg/cambium/v1/placement"
 )
 
 // Sentinel errors returned by Controller operations.
@@ -172,6 +172,13 @@ func (c *Controller) Place(ctx context.Context, requestID string, view *model.Cl
 		return nil, errors.New("controller: nil placer")
 	}
 	out := c.placer.Place(view, batch, make([]model.Assignment, len(batch)))
+	if len(view.Hosts) == 0 {
+		// Placer returns the preallocated slice untouched when there are no
+		// hosts; fill it so unadmissible sandboxes get UnassignedHost.
+		for i, sb := range batch {
+			out[i] = model.Assignment{Sandbox: sb.ID, Host: model.UnassignedHost}
+		}
+	}
 	if out == nil {
 		out = []model.Assignment{}
 	}

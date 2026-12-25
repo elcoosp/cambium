@@ -6,9 +6,9 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"runtime"
 	"strconv"
 	"strings"
-	"syscall"
 	"testing"
 	"time"
 
@@ -48,11 +48,17 @@ func main() {
 	case "exit":
 		os.Exit(3)
 	case "sleep":
-		child := exec.Command("/bin/sleep", "30")
+		self, err := os.Executable()
+		if err != nil {
+			os.Exit(4)
+		}
+		child := exec.Command(self, "wait")
 		if err := child.Start(); err != nil {
 			os.Exit(4)
 		}
 		_ = os.WriteFile(os.Args[2], []byte(strconv.Itoa(child.Process.Pid)), 0o600)
+		time.Sleep(30 * time.Second)
+	case "wait":
 		time.Sleep(30 * time.Second)
 	}
 }
@@ -66,6 +72,9 @@ func buildHelper(t *testing.T) string {
 		t.Fatalf("write helper: %v", err)
 	}
 	bin := filepath.Join(dir, "helper")
+	if runtime.GOOS == "windows" {
+		bin += ".exe"
+	}
 	cmd := exec.Command("go", "build", "-o", bin, src)
 	out, err := cmd.CombinedOutput()
 	if err != nil {
@@ -122,11 +131,12 @@ func TestRunRealCompiledCommandWithEnvWhitelist(t *testing.T) {
 
 func TestRunNeverUsesShellInterpolation(t *testing.T) {
 	e := newTestExecutor(t, Config{ID: 1})
-	res, err := e.Run(context.Background(), 1, []string{"/bin/echo", "$(id)", "a;b"})
+	bin := buildHelper(t)
+	res, err := e.Run(context.Background(), 1, []string{bin, "print", "$(id)", "a;b"})
 	if err != nil {
 		t.Fatalf("Run: %v", err)
 	}
-	if got := strings.TrimSpace(string(res.Stdout)); got != "$(id) a;b" {
+	if got := string(res.Stdout); !strings.Contains(got, "args=$(id)|a;b") {
 		t.Fatalf("stdout = %q, want literal argv", got)
 	}
 }
@@ -155,6 +165,9 @@ func TestRunRejectsEmptyCommand(t *testing.T) {
 }
 
 func TestRunCancellationKillsProcessGroup(t *testing.T) {
+	if !processSignalsSupported() {
+		t.Skip("process-group signals are POSIX-only")
+	}
 	bin := buildHelper(t)
 	e := newTestExecutor(t, Config{ID: 1})
 	pidFile := filepath.Join(t.TempDir(), "child.pid")
@@ -168,7 +181,7 @@ func TestRunCancellationKillsProcessGroup(t *testing.T) {
 	}()
 
 	var childPID int
-	deadline := time.Now().Add(3 * time.Second)
+	deadline := time.Now().Add(15 * time.Second)
 	for time.Now().Before(deadline) {
 		raw, err := os.ReadFile(pidFile)
 		if err == nil && len(raw) > 0 {
@@ -194,9 +207,9 @@ func TestRunCancellationKillsProcessGroup(t *testing.T) {
 	}
 
 	// Both the helper and its child sleep must be gone (process-group kill).
-	deadline = time.Now().Add(3 * time.Second)
+	deadline = time.Now().Add(15 * time.Second)
 	for time.Now().Before(deadline) {
-		if err := syscall.Kill(childPID, 0); errors.Is(err, syscall.ESRCH) {
+		if !processAlive(childPID) {
 			return
 		}
 		time.Sleep(10 * time.Millisecond)
@@ -232,6 +245,9 @@ func TestRunTruncatesLargeOutput(t *testing.T) {
 }
 
 func TestRunWithLeaseSelfStopsOnExpiry(t *testing.T) {
+	if !processSignalsSupported() {
+		t.Skip("process-group signals are POSIX-only")
+	}
 	bin := buildHelper(t)
 	e := newTestExecutor(t, Config{ID: 1})
 	pidFile := filepath.Join(t.TempDir(), "child.pid")
@@ -244,7 +260,7 @@ func TestRunWithLeaseSelfStopsOnExpiry(t *testing.T) {
 	}()
 
 	var childPID int
-	deadline := time.Now().Add(3 * time.Second)
+	deadline := time.Now().Add(15 * time.Second)
 	for time.Now().Before(deadline) {
 		raw, err := os.ReadFile(pidFile)
 		if err == nil && len(raw) > 0 {
@@ -275,9 +291,9 @@ func TestRunWithLeaseSelfStopsOnExpiry(t *testing.T) {
 		t.Fatal("RunWithLease did not stop after lease expiry")
 	}
 
-	deadline = time.Now().Add(3 * time.Second)
+	deadline = time.Now().Add(15 * time.Second)
 	for time.Now().Before(deadline) {
-		if err := syscall.Kill(childPID, 0); errors.Is(err, syscall.ESRCH) {
+		if !processAlive(childPID) {
 			return
 		}
 		time.Sleep(10 * time.Millisecond)

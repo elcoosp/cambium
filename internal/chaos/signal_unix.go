@@ -71,3 +71,6 @@ func isProcessStopped(pid int) bool {
 	}
 	return strings.Contains(string(out), "T")
 }
+
+// SignalsSupported reports whether this platform can send POSIX process signals.
+func SignalsSupported() bool { return true }
