@@ -15,6 +15,7 @@ jobs:
       - run: test -z "$(gofmt -l .)"
       - uses: golangci/golangci-lint-action@v8
         with: { version: v2.16.0, install-mode: goinstall }
+      - run: go run github.com/securego/gosec/v2/cmd/gosec@v2.31.0 -quiet -exclude-generated ./api/... ./cmd/cambiumd/... ./internal/controller/... ./internal/daemon/...
       - run: go test -race -count=2 ./...
       - run: go test -run=^Fuzz ./...  # fuzz seed corpora, fast
       - run: go test -run=^$ -fuzz=^FuzzParseTrace$ -fuzztime=10s ./internal/trace  # short smoke; nightly.yml runs every target for 10m
@@ -28,3 +29,14 @@ jobs:
         with: { go-version: '1.27.5', cache: true }
       - run: go run ./cmd/cambium-sim -seeds 1 -fanout 4 -depth 2
       - run: make calibrate-smoke
+  sbom:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: anchore/sbom-action@v0
+        with:
+          path: .
+          format: spdx-json
+          output-file: cambium.spdx.json
+          artifact-name: cambium-sbom
+          upload-artifact: true

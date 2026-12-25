@@ -17,6 +17,10 @@ jobs:
           - { pkg: ./internal/slowdown, target: FuzzLoadDocument }
           - { pkg: ./internal/layerstore, target: FuzzParseDigest }
           - { pkg: ./internal/controller, target: FuzzClusterFromProto }
+          - { pkg: ./internal/controller, target: FuzzPlaceEndpoint }
+          - { pkg: ./internal/controller, target: FuzzLeaseEndpoints }
+          - { pkg: ./internal/controller, target: FuzzReportState }
+          - { pkg: ./internal/controller, target: FuzzAPIResponseDecode }
           - { pkg: ./internal/admission, target: FuzzAdmit }
           - { pkg: ./internal/placement, target: FuzzExplain }
     steps:
