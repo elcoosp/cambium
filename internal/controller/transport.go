@@ -6,7 +6,9 @@ import (
 	"crypto/x509"
 	"errors"
 	"fmt"
+	"log/slog"
 	"net"
+	"time"
 
 	"google.golang.org/grpc"
 	"google.golang.org/grpc/credentials"
@@ -21,6 +23,35 @@ var ErrPeerCredUnsupported = errors.New("controller: unix peer credentials requi
 // MaxMessageBytes bounds every gRPC request and response accepted or sent by
 // the controller server, so a single call cannot force unbounded allocation.
 const MaxMessageBytes = 8 << 20
+
+// DefaultDrainTimeout is how long in-flight RPCs may finish after shutdown
+// starts before the server cancels them.
+const DefaultDrainTimeout = 15 * time.Second
+
+// ServerOptions configures serving, health reporting and graceful shutdown.
+type ServerOptions struct {
+	// DrainTimeout bounds how long GracefulStop waits before in-flight RPCs
+	// are cancelled. Zero uses DefaultDrainTimeout.
+	DrainTimeout time.Duration
+	// Logger receives lifecycle events. Nil discards them.
+	Logger *slog.Logger
+	// Health reports readiness. Nil creates a private instance that is marked
+	// ready on serve and not ready when draining.
+	Health *Health
+}
+
+func (o ServerOptions) withDefaults() ServerOptions {
+	if o.DrainTimeout <= 0 {
+		o.DrainTimeout = DefaultDrainTimeout
+	}
+	if o.Logger == nil {
+		o.Logger = slog.New(slog.DiscardHandler)
+	}
+	if o.Health == nil {
+		o.Health = NewHealth()
+	}
+	return o
+}
 
 func serverOptions() []grpc.ServerOption {
 	return []grpc.ServerOption{
@@ -77,14 +108,24 @@ func grpcServerWithTLS(tlsCfg *tls.Config) (*grpc.Server, error) {
 	return grpc.NewServer(append(serverOptions(), grpc.Creds(credentials.NewTLS(tlsCfg)))...), nil
 }
 
-// ServeMutualTLS serves the controller API on lis with mandatory mutual TLS.
+// ServeMutualTLS serves the controller API on lis with mandatory mutual TLS
+// and default shutdown options.
 func ServeMutualTLS(ctx context.Context, lis net.Listener, ctrl *Controller, tlsCfg *tls.Config) error {
+	return ServeMutualTLSWithOptions(ctx, lis, ctrl, tlsCfg, ServerOptions{})
+}
+
+// ServeMutualTLSWithOptions serves the controller API on lis with mandatory
+// mutual TLS, registers the gRPC health service, and drains in-flight RPCs
+// for up to opts.DrainTimeout before cancelling them.
+func ServeMutualTLSWithOptions(ctx context.Context, lis net.Listener, ctrl *Controller, tlsCfg *tls.Config, opts ServerOptions) error {
 	srv, err := grpcServerWithTLS(tlsCfg)
 	if err != nil {
 		return err
 	}
+	opts = opts.withDefaults()
+	opts.Health.register(srv)
 	cambiumv1.RegisterCambiumServer(srv, NewServer(ctrl))
-	return serveWithShutdown(ctx, srv, lis)
+	return serveWithShutdown(ctx, srv, lis, opts)
 }
 
 // DialMutualTLS creates a mutual-TLS gRPC client connection to addr.
@@ -100,17 +141,38 @@ func DialMutualTLS(addr string, tlsCfg *tls.Config) (*grpc.ClientConn, error) {
 		grpc.WithDefaultCallOptions(grpc.MaxCallRecvMsgSize(MaxMessageBytes), grpc.MaxCallSendMsgSize(MaxMessageBytes)))
 }
 
-func serveWithShutdown(ctx context.Context, srv *grpc.Server, lis net.Listener) error {
+func serveWithShutdown(ctx context.Context, srv *grpc.Server, lis net.Listener, opts ServerOptions) error {
+	opts = opts.withDefaults()
+	opts.Health.SetReady(true)
 	done := make(chan struct{})
+	shutdownDone := make(chan struct{})
 	go func() {
+		defer close(shutdownDone)
 		select {
 		case <-ctx.Done():
-			srv.GracefulStop()
+			opts.Health.SetReady(false)
+			opts.Logger.Info("draining controller server", "drain_timeout", opts.DrainTimeout.String())
+			drained := make(chan struct{})
+			go func() {
+				srv.GracefulStop()
+				close(drained)
+			}()
+			timer := time.NewTimer(opts.DrainTimeout)
+			defer timer.Stop()
+			select {
+			case <-drained:
+				opts.Logger.Info("controller server drained")
+			case <-timer.C:
+				opts.Logger.Warn("drain timeout exceeded; cancelling in-flight RPCs")
+				srv.Stop()
+				<-drained
+			}
 		case <-done:
 		}
 	}()
 	err := srv.Serve(lis)
 	close(done)
+	<-shutdownDone
 	if errors.Is(err, grpc.ErrServerStopped) {
 		return nil
 	}
