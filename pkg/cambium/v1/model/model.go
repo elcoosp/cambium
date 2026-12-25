@@ -1,4 +1,9 @@
-// Package model defines the core Cambium data types.
+// Package model defines the core Cambium data types shared by placement,
+// eviction, tracing and controllers: sandboxes, layers, hosts, clusters,
+// placements and the invariant checkers I1, I2 and I3.
+//
+// All values are plain data. Policy code treats them as immutable; the
+// placement hot path never mutates a view.
 package model
 
 // SandboxID identifies a sandbox instance.
@@ -144,6 +149,7 @@ type InvariantError struct {
 	Detail    string
 }
 
+// Error returns the invariant name and, when present, the violation detail.
 func (e *InvariantError) Error() string {
 	if e.Detail != "" {
 		return e.Invariant + ": " + e.Detail

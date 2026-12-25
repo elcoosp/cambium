@@ -4,7 +4,7 @@ import (
 	"errors"
 	"testing"
 
-	"github.com/elcoosp/cambium/internal/model"
+	"github.com/elcoosp/cambium/pkg/cambium/v1/model"
 )
 
 func TestExplainMatchesPlace(t *testing.T) {

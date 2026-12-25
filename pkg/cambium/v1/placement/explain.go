@@ -6,7 +6,7 @@ import (
 	"sort"
 	"strings"
 
-	"github.com/elcoosp/cambium/internal/model"
+	"github.com/elcoosp/cambium/pkg/cambium/v1/model"
 )
 
 // ErrSandboxNotFound is returned by Explain when the requested sandbox ID is

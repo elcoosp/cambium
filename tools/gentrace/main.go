@@ -6,7 +6,7 @@ import (
 	"os"
 	"path/filepath"
 
-	"github.com/elcoosp/cambium/internal/trace"
+	"github.com/elcoosp/cambium/pkg/cambium/v1/trace"
 )
 
 func main() {

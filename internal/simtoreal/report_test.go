@@ -9,7 +9,7 @@ import (
 	googoleak "go.uber.org/goleak"
 
 	"github.com/elcoosp/cambium/internal/slowdown"
-	"github.com/elcoosp/cambium/internal/trace"
+	"github.com/elcoosp/cambium/pkg/cambium/v1/trace"
 )
 
 func TestMain(m *testing.M) { googoleak.VerifyTestMain(m) }

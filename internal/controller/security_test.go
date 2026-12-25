@@ -6,7 +6,7 @@ import (
 	"google.golang.org/protobuf/proto"
 
 	cambiumv1 "github.com/elcoosp/cambium/api/cambium/v1"
-	"github.com/elcoosp/cambium/internal/model"
+	"github.com/elcoosp/cambium/pkg/cambium/v1/model"
 )
 
 func TestClusterFromProtoRejectsNegativeValues(t *testing.T) {

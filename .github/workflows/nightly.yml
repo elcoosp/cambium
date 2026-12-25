@@ -13,12 +13,12 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - { pkg: ./internal/trace, target: FuzzParseTrace }
+          - { pkg: ./pkg/cambium/v1/trace, target: FuzzParseTrace }
           - { pkg: ./internal/slowdown, target: FuzzLoadDocument }
           - { pkg: ./internal/layerstore, target: FuzzParseDigest }
           - { pkg: ./internal/controller, target: FuzzClusterFromProto }
           - { pkg: ./internal/admission, target: FuzzAdmit }
-          - { pkg: ./internal/placement, target: FuzzExplain }
+          - { pkg: ./pkg/cambium/v1/placement, target: FuzzExplain }
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-go@v5

@@ -9,12 +9,12 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/elcoosp/cambium/internal/placement"
+	"github.com/elcoosp/cambium/pkg/cambium/v1/placement"
 )
 
 var update = flag.Bool("update", false, "rewrite golden files")
 
-const goldenTrace = "../../internal/trace/testdata/golden/trace-small.json"
+const goldenTrace = "../../pkg/cambium/v1/trace/testdata/golden/trace-small.json"
 
 func TestExplainGolden(t *testing.T) {
 	base := []string{"-seed", "1", "-fanout", "2", "-depth", "2", "-sandbox", "4",

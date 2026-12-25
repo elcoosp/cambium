@@ -18,14 +18,14 @@ Roadmap rows CB-P0-01 through CB-P6-03 are implemented; row-by-row evidence live
 
 | Component | State | Notes |
 |---|---|---|
-| `internal/model` | Implemented, tested | Types, `Reason{TransferNs, ContentionNs, EvictionNs}`, real invariant checkers I1/I2/I3 (`ValidateInvariant1/2/3`). |
-| `internal/placement` | Implemented, tested | Cost-minimizing batch placement: real layer bytes, nanoseconds (`BytesToNs`), byte-capacity eviction pricing, demand/free admission, per-host in-flight dedup, deterministic ordering, interned bitset hot path with reusable scratch. `Explain` returns the chosen host, cost breakdown and why each candidate host lost. Golden scenarios + rapid properties + zero-allocation gate. |
-| `internal/eviction` | Implemented, tested | Byte-capacity LRU with pinning, ancestor-aware LRU, overflow-safe value density `live_descendants × refetch_ns / bytes`. |
+| `pkg/cambium/v1/model` | Implemented, tested | Types, `Reason{TransferNs, ContentionNs, EvictionNs}`, real invariant checkers I1/I2/I3 (`ValidateInvariant1/2/3`). |
+| `pkg/cambium/v1/placement` | Implemented, tested | Cost-minimizing batch placement: real layer bytes, nanoseconds (`BytesToNs`), byte-capacity eviction pricing, demand/free admission, per-host in-flight dedup, deterministic ordering, interned bitset hot path with reusable scratch. `Explain` returns the chosen host, cost breakdown and why each candidate host lost. Golden scenarios + rapid properties + zero-allocation gate. |
+| `pkg/cambium/v1/eviction` | Implemented, tested | Byte-capacity LRU with pinning, ancestor-aware LRU, overflow-safe value density `live_descendants × refetch_ns / bytes`. |
 | `internal/policy` | Implemented, tested | Pure, fit-aware baselines: least-loaded, random (seeded, pure), round-robin, locality. |
 | `internal/slowdown` | Implemented, tested | Per-stage factor table with deterministic `String()`. Defaults are placeholders, not measurements. |
 | `internal/eval` | Implemented, tested | 30-seed sweep with 95% CIs, losing-region detection; `make eval` regenerates raw rows, summary and figures ([`docs/figures/`](docs/figures/)). |
 | `internal/sim` | Implemented, tested | Heap-ordered (time, seq) discrete-event engine, virtual clock, injected seed, canonical NDJSON log with SHA-256 hash; 1 000 same-seed runs byte-identical. 2.97 M events/s on Apple M4 <!-- claim:sim-des-throughput -->. |
-| `internal/trace` | Implemented, tested | Version 1 JSON schema ([`spec/trace-v1.schema.json`](spec/trace-v1.schema.json)), strict parser, `FuzzParseTrace`, lineage generator (children inherit all parent layers + private SHA-256 deltas), golden traces. |
+| `pkg/cambium/v1/trace` | Implemented, tested | Version 1 JSON schema ([`spec/trace-v1.schema.json`](spec/trace-v1.schema.json)), strict parser, `FuzzParseTrace`, lineage generator (children inherit all parent layers + private SHA-256 deltas), golden traces. |
 | `internal/metrics` | Implemented, tested | Injected-clock event rate, sorted deterministic `Summary()`. |
 | `internal/admission` | Implemented, tested | Bounded admission queue with deadlines: earliest-deadline-first, rejects on overflow, expires against an injected virtual clock, no overcommit (rapid I1 property). |
 | `internal/layerstore` | Implemented, tested | Content-addressed store: SHA-256-verified reads, atomic temp+fsync+rename writes, hex digest paths, pin refcounts, quota, sorted List/Remove; crash-restart test. |
@@ -75,11 +75,11 @@ fmt.Print(decision)
 ```
 
 ```bash
-go run ./cmd/cambium-explain -trace internal/trace/testdata/golden/trace-small.json -sandbox 4
+go run ./cmd/cambium-explain -trace pkg/cambium/v1/trace/testdata/golden/trace-small.json -sandbox 4
 go run ./cmd/cambium-explain -seed 1 -fanout 2 -depth 2 -sandbox 4 -json
 ```
 
-> The core packages live under `internal/` while the interfaces stabilize, so they are not importable from another module yet.
+> The core policy packages are importable from another module under `pkg/cambium/v1/` (`model`, `placement`, `eviction`, `trace`). See [`docs/VERSIONING.md`](docs/VERSIONING.md) for the v1 stability contract and [`docs/MIGRATION.md`](docs/MIGRATION.md) for the mapping from the old `internal/` paths.
 
 ## Performance claims
 

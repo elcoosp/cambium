@@ -10,7 +10,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/elcoosp/cambium/internal/model"
+	"github.com/elcoosp/cambium/pkg/cambium/v1/model"
 )
 
 // spinUntil busy-waits until intended, sleeping first when there is plenty of

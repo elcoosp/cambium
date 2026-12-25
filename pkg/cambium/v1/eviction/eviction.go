@@ -1,4 +1,7 @@
-// Package eviction implements the eviction component.
+// Package eviction implements byte-capacity layer cache eviction: a pinned
+// least-recently-used cache, an ancestor-aware variant that keeps the
+// ancestors of live descendants pinned, and the overflow-safe value ordering
+// used to pick victims.
 package eviction
 
 import (
@@ -7,7 +10,7 @@ import (
 	"slices"
 	"sort"
 
-	"github.com/elcoosp/cambium/internal/model"
+	"github.com/elcoosp/cambium/pkg/cambium/v1/model"
 )
 
 // LayerValue is the eviction metadata for one resident layer.

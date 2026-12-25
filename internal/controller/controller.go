@@ -12,8 +12,8 @@ import (
 	"time"
 
 	"github.com/elcoosp/cambium/internal/clock"
-	"github.com/elcoosp/cambium/internal/model"
-	"github.com/elcoosp/cambium/internal/placement"
+	"github.com/elcoosp/cambium/pkg/cambium/v1/model"
+	"github.com/elcoosp/cambium/pkg/cambium/v1/placement"
 )
 
 // Sentinel errors returned by Controller operations.

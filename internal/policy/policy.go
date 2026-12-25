@@ -2,7 +2,7 @@
 package policy
 
 import (
-	"github.com/elcoosp/cambium/internal/model"
+	"github.com/elcoosp/cambium/pkg/cambium/v1/model"
 )
 
 // Policy implements a set of honest placement baselines.

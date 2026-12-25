@@ -3,7 +3,7 @@ package placement
 import (
 	"testing"
 
-	"github.com/elcoosp/cambium/internal/model"
+	"github.com/elcoosp/cambium/pkg/cambium/v1/model"
 )
 
 func FuzzExplain(f *testing.F) {

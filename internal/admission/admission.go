@@ -6,8 +6,8 @@ import (
 	"math"
 	"sort"
 
-	"github.com/elcoosp/cambium/internal/model"
-	"github.com/elcoosp/cambium/internal/placement"
+	"github.com/elcoosp/cambium/pkg/cambium/v1/model"
+	"github.com/elcoosp/cambium/pkg/cambium/v1/placement"
 )
 
 // State describes what happened to a sandbox in the admission queue.

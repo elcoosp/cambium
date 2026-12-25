@@ -15,8 +15,8 @@ import (
 
 	"github.com/elcoosp/cambium/internal/executor"
 	"github.com/elcoosp/cambium/internal/layerstore"
-	"github.com/elcoosp/cambium/internal/model"
 	"github.com/elcoosp/cambium/internal/transfer"
+	"github.com/elcoosp/cambium/pkg/cambium/v1/model"
 )
 
 func (s *scenario) startLeaseProcess(ctx context.Context, sandboxID uint64, name string) (int, <-chan error, context.CancelFunc, error) {

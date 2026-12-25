@@ -20,7 +20,7 @@ import (
 	"strings"
 	"sync"
 
-	"github.com/elcoosp/cambium/internal/model"
+	"github.com/elcoosp/cambium/pkg/cambium/v1/model"
 )
 
 // Sentinel errors returned by Store operations.

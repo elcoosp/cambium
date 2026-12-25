@@ -1,4 +1,11 @@
-// Package placement implements the placement component.
+// Package placement implements cost-minimizing, pure batch placement of
+// sibling sandboxes onto hosts.
+//
+// Costs are expressed in nanoseconds and split into three components: layer
+// transfer, CPU contention and cache eviction. Placement is deterministic:
+// the same cluster and batch always produce the same assignments, independent
+// of map iteration order. A [Placer] owns reusable scratch buffers, so one
+// Placer must not be used concurrently.
 package placement
 
 import (
@@ -6,7 +13,7 @@ import (
 	"math/bits"
 	"sort"
 
-	"github.com/elcoosp/cambium/internal/model"
+	"github.com/elcoosp/cambium/pkg/cambium/v1/model"
 )
 
 // Placer is a cost-minimizing placement policy.

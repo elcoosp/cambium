@@ -17,9 +17,9 @@ import (
 
 	"github.com/elcoosp/cambium/internal/clock"
 	"github.com/elcoosp/cambium/internal/controller"
-	"github.com/elcoosp/cambium/internal/model"
-	"github.com/elcoosp/cambium/internal/placement"
-	"github.com/elcoosp/cambium/internal/trace"
+	"github.com/elcoosp/cambium/pkg/cambium/v1/model"
+	"github.com/elcoosp/cambium/pkg/cambium/v1/placement"
+	"github.com/elcoosp/cambium/pkg/cambium/v1/trace"
 )
 
 // FailureType is the kind of failure injected into a run.

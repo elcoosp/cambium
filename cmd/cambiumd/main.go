@@ -19,7 +19,7 @@ import (
 	"time"
 
 	"github.com/elcoosp/cambium/internal/controller"
-	"github.com/elcoosp/cambium/internal/placement"
+	"github.com/elcoosp/cambium/pkg/cambium/v1/placement"
 )
 
 func main() {

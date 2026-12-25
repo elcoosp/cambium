@@ -1,4 +1,6 @@
-// Package trace implements version 1 traces: schema, parser and lineage generator.
+// Package trace implements version 1 workload traces: the schema, a strict
+// parser and encoder, validation, and a deterministic synthetic fork-tree
+// generator with real SHA-256 layer identifiers.
 package trace
 
 import (
@@ -180,6 +182,7 @@ type ValidationError struct {
 	Message string
 }
 
+// Error returns the invalid field name and the reason it was rejected.
 func (e *ValidationError) Error() string {
 	return fmt.Sprintf("trace: invalid %s: %s", e.Field, e.Message)
 }
