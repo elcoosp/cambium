@@ -380,3 +380,15 @@ func TestPlaceZeroAllocs(t *testing.T) {
 		t.Fatalf("Place allocs/run after warm-up = %v, want 0", allocs)
 	}
 }
+
+func TestPlaceWithNoHostsMarksUnassigned(t *testing.T) {
+	p := NewPlacer(1000, nil)
+	batch := []model.Sandbox{{ID: 11}, {ID: 12}}
+	out := make([]model.Assignment, len(batch))
+	got := p.Place(&model.Cluster{}, batch, out)
+	for i, sb := range batch {
+		if got[i].Sandbox != sb.ID || got[i].Host != model.UnassignedHost {
+			t.Fatalf("assignment %d = %+v, want unassigned for sandbox %d", i, got[i], sb.ID)
+		}
+	}
+}

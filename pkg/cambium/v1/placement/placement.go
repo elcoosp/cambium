@@ -137,11 +137,17 @@ func (p *Placer) Place(view *model.Cluster, batch []model.Sandbox, out []model.A
 }
 
 func (p *Placer) place(view *model.Cluster, batch []model.Sandbox, out []model.Assignment, capture *explainCapture) []model.Assignment {
-	if len(batch) == 0 || len(view.Hosts) == 0 {
+	if len(batch) == 0 {
 		return out
 	}
 	if len(out) < len(batch) {
 		out = make([]model.Assignment, len(batch))
+	}
+	if len(view.Hosts) == 0 {
+		for i, sb := range batch {
+			out[i] = model.Assignment{Sandbox: sb.ID, Host: model.UnassignedHost}
+		}
+		return out
 	}
 	link := p.linkBytes
 	if link <= 0 {
