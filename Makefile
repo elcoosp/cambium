@@ -1,4 +1,4 @@
-.PHONY: all check fmt fmt-fix vet lint test vuln build demo eval calibrate calibrate-smoke simtoreal clean
+.PHONY: all check fmt fmt-fix vet lint test vuln build demo eval calibrate calibrate-smoke simtoreal apidocs apidocs-check clean
 
 all: check
 
@@ -39,10 +39,16 @@ calibrate-smoke:
 simtoreal:
 	go run ./tools/simtoreal
 
-check: fmt vet lint test vuln claims
+check: fmt vet lint test vuln claims apidocs-check
 
 claims:
 	go run ./tools/claims
+
+apidocs:
+	go run ./tools/apidocs
+
+apidocs-check:
+	go run ./tools/apidocs -check
 
 clean:
 	rm -f *.prof *.pfb
