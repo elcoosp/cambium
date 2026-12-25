@@ -40,7 +40,7 @@ simtoreal:
 	go run ./tools/simtoreal
 
 perf-gate:
-	go test -count=1 -run '^(TestPlaceZeroAllocs|TestPlaceLatencyOpenLoop|TestIntegrationPlacementSLO)$' -v ./pkg/cambium/v1/placement/
+	go test -count=1 -run '^(TestPlaceZeroAllocs|TestPlaceLatencyOpenLoop|TestIntegrationPlacementSLO)$$' -v ./pkg/cambium/v1/placement/
 
 check: fmt vet lint test vuln claims apidocs-check
 

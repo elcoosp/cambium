@@ -372,12 +372,3 @@ func (s *Store) scan() ([]LayerInfo, error) {
 	})
 	return infos, nil
 }
-
-func syncDir(dir string) error {
-	f, err := os.Open(dir) //nolint:gosec // directory path is inside the configured store root
-	if err != nil {
-		return err
-	}
-	defer func() { _ = f.Close() }()
-	return f.Sync()
-}

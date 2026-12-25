@@ -47,8 +47,10 @@ func TestExplainGolden(t *testing.T) {
 			if err != nil {
 				t.Fatalf("read golden: %v", err)
 			}
-			if buf.String() != string(want) {
-				t.Errorf("output mismatch\n got:\n%s\nwant:\n%s", buf.String(), want)
+			got := strings.ReplaceAll(buf.String(), "\r\n", "\n")
+			expected := strings.ReplaceAll(string(want), "\r\n", "\n")
+			if got != expected {
+				t.Errorf("output mismatch\n got:\n%s\nwant:\n%s", got, expected)
 			}
 		})
 	}
